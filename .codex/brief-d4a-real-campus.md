@@ -22,6 +22,13 @@ VERTICAL: **floors are columns** (T1 at the left), **rooms are rows** (room 1 at
 - `floorRowRect` stays valid (for vertical buildings it is the floor column) so the sheet's floor list still animates to the right place.
 - Tests: all room centres hit themselves in both orientations at several zooms; near-edge tolerance in both; label row in vertical buildings is not a room beyond tolerance.
 
+### 1b. Central staircase aisle (user requirement for Tòa I)
+In the real Tòa I every floor has rooms on **two sides of a corridor — left half and right half — with the staircase in the middle**. Add an optional per-building `"aisle": { "kind": "STAIRS", "width": 36 }` (default `{ "kind": "CORRIDOR", "width": 16 }` = today's gap). Rooms 1..ceil(n/2) are on the left, the rest on the right (already the case).
+- Geometry: the aisle width replaces the 16-unit corridor for that building (in both orientations).
+- Drawing (STAIRS): in every floor row, inside the aisle, draw a small staircase glyph (3–4 diagonal steps, cached `Path`, stroke in the border colour); once per building draw the label "Cầu thang" rotated 90° along the aisle when the on-screen aisle is wide enough (≥ 18dp), otherwise only the glyphs. Nothing allocated in `onDraw()`.
+- Hit-testing: the aisle is never a room; a tap in the middle of the stair aisle (farther than tolerance from both sides) returns `None`; within tolerance it picks the nearest room on that side. Add tests.
+- Legend: add a "Cầu thang" row with the same glyph.
+
 ## 2. New `campus.json` (exact content)
 World **1064 × 1248**. New decoration kinds: `TREES` (green dotted rows), `OFFICE` (muted). Remove the old "Thư viện" and "Hội trường" buildings and the old yard.
 
@@ -35,13 +42,13 @@ World **1064 × 1248**. New decoration kinds: `TREES` (green dotted rows), `OFFI
 | B | Tòa B | V | 5 × 6 | (392, 380) | `{b}{f}{n}` → B44 | LECTURE 60 | maintenance B52 |
 | A | Tòa A | V | 4 × 6 | (704, 380) | `{b}{f}{n}` | LECTURE 60 | |
 | E | Tòa E | V | 5 × 6 | (868, 380) | `{b}{f}{nn}` → E302, E401, E404 | LECTURE 80 | maintenance E305 |
-| I | Tòa I | H | 10 × 4 | (128, 800) | `{b}{f}{n}` → I61, I62 | LECTURE 70; floor 1 HALL 250 ("Hội trường I"); floor 6 COMPUTER_LAB 40; floor 7 LAB 30; floors 9–10 LIBRARY 20 ("Thư viện") | maintenance I74 |
+| I | Tòa I | H | 10 × 4 | (128, 800) | `{b}{f}{n}` → I61, I62 | LECTURE 70; floor 1 HALL 250 ("Hội trường I"); floor 6 COMPUTER_LAB 40; floor 7 LAB 30; floors 9–10 LIBRARY 20 ("Thư viện") | maintenance I74; `"aisle": {"kind": "STAIRS", "width": 36}` (2 rooms left · cầu thang · 2 rooms right) |
 | GD1 | Giảng đường 1 | H | 2 × 3 | (600, 840) | `GD1-{f}{n}` | LECTURE 150 | |
 | TTTH | Trung tâm tin học | H | 2 × 3 | (840, 1040) | `TT{f}{n}` | COMPUTER_LAB 40 | |
 
 Total = 6+6+42+24+12+30+24+30+40+6+6 = **226 rooms** (within 150–250). Real codes that must exist: B44, C35, C36, C23A, E302, E401, E404, F303, I61, I62. busyRate: I 0.65, E 0.60, B 0.55, F 0.50, C 0.45, A 0.45, H 0.40, GD1 0.50, GD2 0.50, KTH 0.25, TTTH 0.35.
 
-Decorations: ROAD vertical "Đường nội bộ" (16,16)-(52,1184); ROAD "Đường nội bộ" (52,316)-(1048,340); ROAD (52,738)-(1048,762); CANTEEN "Căng tin" (72,380)-(112,732); YARD "Sân cờ" (588,420)-(688,690); TREES (384,800)-(416,1100); TREES (512,800)-(544,1100); OFFICE "Văn phòng thông tin" (600,992)-(780,1060); PARKING "Bãi giữ xe" (840,900)-(1036,980); GATE "Cổng chính – Đường Nguyễn Văn Cừ" (0,1196)-(1064,1232) with the label centred near x≈470; a small GATE label "Cổng vào bãi giữ xe" near (900,1196) is optional (may be drawn as a second label on the same gate road).
+Decorations: ROAD vertical "Đường nội bộ" (16,16)-(52,1184); ROAD "Đường nội bộ" (52,316)-(1048,340); ROAD (52,738)-(1048,762); CANTEEN "Căng tin" (72,380)-(112,732); YARD "Sân cờ" (588,420)-(688,690); TREES (404,800)-(436,1100); TREES (512,800)-(544,1100); OFFICE "Văn phòng thông tin" (600,992)-(780,1060); PARKING "Bãi giữ xe" (840,900)-(1036,980); GATE "Cổng chính – Đường Nguyễn Văn Cừ" (0,1196)-(1064,1232) with the label centred near x≈470; a small GATE label "Cổng vào bãi giữ xe" near (900,1196) is optional (may be drawn as a second label on the same gate road).
 If a computed building rect collides with a decoration or another building's 36-unit label zone, shift **only** the minimal amount and report it; keep the arrangement above.
 
 ## 3. Camera expectations (update tests)
@@ -57,4 +64,4 @@ The world is now portrait-ish (w/h ≈ 0.86). Replace the old "aspect 1.15–1.3
 
 ## Expected computed sizes (for checking your placement)
 HORIZONTAL: w = 64 + 44·n, h = 64 + 32·f. VERTICAL (28×40 cells, label row 20): w = 20 + 32·f, h = 88 + 44·n.
-GD2 72..268 × 16..144 · H 72..268 × 184..312 · F 292..972 × 152..312 · C 128..276 × 380..732 · KTH 292..376 × 380..732 · B 392..572 × 380..732 · A 704..852 × 380..732 · E 868..1048 × 380..732 · I 128..368 × 800..1184 · GD1 600..796 × 840..968 · TTTH 840..1036 × 1040..1168. All label zones (36 above each header) are clear of roads/decorations with these numbers.
+GD2 72..268 × 16..144 · H 72..268 × 184..312 · F 292..972 × 152..312 · C 128..276 × 380..732 · KTH 292..376 × 380..732 · B 392..572 × 380..732 · A 704..852 × 380..732 · E 868..1048 × 380..732 · I 128..388 × 800..1184 (stair aisle 36 instead of 16 → w = 64 + 44·4 − 16 + 36 = 260) · GD1 600..796 × 840..968 · TTTH 840..1036 × 1040..1168. All label zones (36 above each header) are clear of roads/decorations with these numbers.
