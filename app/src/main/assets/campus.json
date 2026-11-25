@@ -1,0 +1,57 @@
+{
+  "world": { "width": 1800, "height": 1200 },
+  "buildings": [
+    {
+      "id": "I", "name": "Tòa I", "floors": 8, "roomsPerFloor": 6,
+      "origin": [100, 100], "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE", "defaultCapacity": 70, "busyRate": 0.65,
+      "floorTypes": { "6": "COMPUTER_LAB", "7": "LAB" },
+      "typeCapacity": { "COMPUTER_LAB": 40, "LAB": 30 },
+      "overrides": [], "maintenance": ["I74"]
+    },
+    {
+      "id": "TV", "name": "Thư viện", "floors": 3, "roomsPerFloor": 4,
+      "origin": [520, 260], "codePattern": "TV{f}.{n}",
+      "defaultType": "LIBRARY", "defaultCapacity": 20, "busyRate": 0.20,
+      "maintenance": ["TV2.3"]
+    },
+    {
+      "id": "E", "name": "Tòa E", "floors": 5, "roomsPerFloor": 8,
+      "origin": [860, 196], "codePattern": "{b}{f}{nn}",
+      "defaultType": "LECTURE", "defaultCapacity": 80, "busyRate": 0.60,
+      "maintenance": ["E305"]
+    },
+    {
+      "id": "B", "name": "Tòa B", "floors": 5, "roomsPerFloor": 6,
+      "origin": [100, 640], "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE", "defaultCapacity": 60, "busyRate": 0.50,
+      "maintenance": ["B52"]
+    },
+    {
+      "id": "C", "name": "Tòa C", "floors": 4, "roomsPerFloor": 6,
+      "origin": [520, 672], "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE", "defaultCapacity": 60, "busyRate": 0.45,
+      "floorTypes": { "4": "LAB" },
+      "typeCapacity": { "COMPUTER_LAB": 40, "LAB": 30 },
+      "overrides": [ { "floor": 2, "index": 3, "code": "C23A", "type": "COMPUTER_LAB", "capacity": 40 } ]
+    },
+    {
+      "id": "F", "name": "Tòa F", "floors": 4, "roomsPerFloor": 6,
+      "origin": [940, 672], "codePattern": "{b}{f}{nn}",
+      "defaultType": "LECTURE", "defaultCapacity": 50, "busyRate": 0.40,
+      "floorTypes": { "4": "LAB" }, "typeCapacity": { "LAB": 30 }
+    },
+    {
+      "id": "HT", "name": "Hội trường", "floors": 1, "roomsPerFloor": 2,
+      "origin": [1400, 700], "codePattern": "HT{n}", "cellWidthFactor": 3,
+      "defaultType": "HALL", "defaultCapacity": 300, "busyRate": 0.15
+    }
+  ],
+  "decorations": [
+    { "kind": "ROAD", "rect": [0, 520, 1800, 570], "label": "Đường nội bộ" },
+    { "kind": "GATE", "rect": [0, 1080, 1800, 1140], "label": "Cổng chính – Đường Nguyễn Văn Cừ" },
+    { "kind": "YARD", "rect": [1400, 120, 1760, 460], "label": "Sân trường" },
+    { "kind": "PARKING", "rect": [1400, 960, 1760, 1060], "label": "Bãi xe" },
+    { "kind": "CANTEEN", "rect": [1360, 580, 1560, 660], "label": "Căng tin" }
+  ]
+}
