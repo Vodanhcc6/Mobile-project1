@@ -2,6 +2,7 @@ package com.example.hcmusroommap.state
 
 import com.example.hcmusroommap.domain.OccupancyCalculator
 import com.example.hcmusroommap.domain.RoomFilter
+import com.example.hcmusroommap.domain.FilterCriteria
 import com.example.hcmusroommap.domain.StatusResolver
 import com.example.hcmusroommap.domain.model.Booking
 import com.example.hcmusroommap.domain.model.Campus
@@ -17,12 +18,19 @@ class MapReducer(private val campus: Campus) {
     }
 
     fun toggleRoom(state: MapState, id: String): Reduction {
-        if (id in state.selectedIds) return Reduction(state.copy(selectedIds = state.selectedIds - id))
         val status = state.statusMap[id] ?: return Reduction(state)
+        val detailed = setDetailRoom(state, id)
+        if (id in state.selectedIds) return Reduction(detailed.copy(selectedIds = state.selectedIds - id))
         if (status != RoomStatus.FREE || state.matchingIds?.contains(id) == false)
-            return Reduction(state, listOf(Effect.ShowRoomInfo(id, status)))
-        return Reduction(state.copy(selectedIds = state.selectedIds + id))
+            return Reduction(detailed, listOf(Effect.ShowRoomInfo(id, status)))
+        return Reduction(detailed.copy(selectedIds = state.selectedIds + id))
     }
+
+    fun removeSelected(state: MapState, id: String): MapState = state.copy(selectedIds = state.selectedIds - id)
+    fun setDetailRoom(state: MapState, id: String): MapState =
+        if (campus.roomById(id) == null) state else state.copy(detailRoomId = id)
+    fun setFilter(state: MapState, criteria: FilterCriteria): MapState = state.copy(filter = criteria,
+        matchingIds = if (criteria.isActive) RoomFilter.matchingIds(campus, state.statusMap, criteria) else null)
 
     fun focusBuilding(state: MapState, id: String): MapState =
         if (campus.building(id) == null) state else state.copy(focusedBuildingId = id)

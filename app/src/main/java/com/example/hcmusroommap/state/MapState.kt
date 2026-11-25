@@ -4,6 +4,7 @@ import com.example.hcmusroommap.domain.FilterCriteria
 import com.example.hcmusroommap.domain.Occupancy
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.TimeSlot
+import com.example.hcmusroommap.domain.model.Booking
 
 data class MapState(
     val slot: TimeSlot,
@@ -14,11 +15,17 @@ data class MapState(
     val campusOccupancy: Occupancy,
     val filter: FilterCriteria = FilterCriteria(),
     val matchingIds: Set<String>? = null,
+    val detailRoomId: String? = null,
+    val sheetExpanded: Boolean = false,
+    val detailPeriods: List<RoomStatus> = emptyList(),
+    val detailHistory: List<Booking> = emptyList(),
 )
 
 sealed interface Effect {
     data class ShowRoomInfo(val id: String, val status: RoomStatus) : Effect
     data class SelectionPruned(val codes: List<String>) : Effect
+    data object PastSlotRejected : Effect
+    data class BookingCompleted(val codes: List<String>, val slot: TimeSlot) : Effect
 }
 
 data class Reduction(val state: MapState, val effects: List<Effect> = emptyList())

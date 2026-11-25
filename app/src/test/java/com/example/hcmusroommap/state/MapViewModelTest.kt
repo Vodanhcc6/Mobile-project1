@@ -6,6 +6,14 @@ import com.example.hcmusroommap.data.BookingGenerator
 import com.example.hcmusroommap.data.CampusRepository
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.TimeSlot
+import com.example.hcmusroommap.domain.model.BookingOwner
+import com.example.hcmusroommap.domain.model.RoomType
+import com.example.hcmusroommap.domain.FilterCriteria
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import com.example.hcmusroommap.geometry.CameraSnapshot
 import com.example.hcmusroommap.testDate
 import org.junit.Assert.*
@@ -17,6 +25,97 @@ import java.time.ZoneId
 class MapViewModelTest {
     private fun clock(utc: String) = Clock.fixed(Instant.parse(utc), ZoneId.of("Asia/Ho_Chi_Minh"))
     private fun repository() = CampusRepository(campusJson(), BookingGenerator(), testDate)
+
+    private fun effectFrom(vm: MapViewModel, action: () -> Unit): Effect = runBlocking {
+        val effect = async(start = CoroutineStart.UNDISPATCHED) { vm.effects.first() }
+        action()
+        withTimeout(1000) { effect.await() }
+    }
+
+    @Test fun bookingChangesStatusClearsSelectionIncrementsOccupancyAndKeepsDetail() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val ids = vm.state.value.statusMap.filterValues { it == RoomStatus.FREE }.keys.take(2)
+        ids.forEach(vm::toggleRoom)
+        val before = vm.state.value
+        val effect = effectFrom(vm, vm::bookSelected)
+        assertEquals(Effect.BookingCompleted(ids, before.slot), effect)
+        assertTrue(vm.state.value.selectedIds.isEmpty())
+        ids.forEach { assertEquals(RoomStatus.MINE, vm.state.value.statusMap[it]) }
+        assertEquals(before.campusOccupancy.used + 2, vm.state.value.campusOccupancy.used)
+        assertEquals(ids.last(), vm.state.value.detailRoomId)
+        assertEquals(RoomStatus.MINE, vm.state.value.detailPeriods[before.slot.startPeriod - 1])
+        assertTrue(vm.state.value.detailHistory.any { it.owner == BookingOwner.ME && it.purpose == "Đặt phòng mẫu" })
+        assertEquals(2, vm.repository.bookings.count { it.owner == BookingOwner.ME })
+        vm.bookSelected()
+        assertEquals(2, vm.repository.bookings.count { it.owner == BookingOwner.ME })
+    }
+
+    @Test fun pastDatePastPeriodAndAfterSchoolAreRejectedWithoutStateChanges() {
+        for ((utc, slot) in listOf(
+            "2026-11-25T06:45:00Z" to TimeSlot(testDate.minusDays(1), 12, 12),
+            "2026-11-25T06:45:00Z" to TimeSlot(testDate, 1, 7),
+            "2026-11-25T11:00:00Z" to TimeSlot(testDate, 12, 12))) {
+            val vm = MapViewModel(repository(), clock(utc), SavedStateHandle())
+            vm.setSlot(slot)
+            val id = vm.state.value.statusMap.entries.first { it.value == RoomStatus.FREE }.key
+            vm.toggleRoom(id)
+            val before = vm.state.value
+            assertEquals(Effect.PastSlotRejected, effectFrom(vm, vm::bookSelected))
+            assertSame(before, vm.state.value)
+            assertTrue(vm.repository.bookings.none { it.owner == BookingOwner.ME })
+        }
+    }
+
+    @Test fun bookingsFilterDetailAndSheetRestoreIntoFreshRepositoryAndHandle() {
+        val handle = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val first = MapViewModel(repository(), time, handle)
+        val id = first.state.value.statusMap.entries.first { it.value == RoomStatus.FREE }.key
+        first.toggleRoom(id)
+        first.bookSelected()
+        first.setFilter(FilterCriteria(setOf("I", "E"), setOf(RoomType.COMPUTER_LAB), setOf(RoomStatus.MINE), "i6"))
+        first.setSheetExpanded(true)
+        val second = MapViewModel(repository(), time, handle)
+        assertEquals(first.state.value, second.state.value)
+        assertEquals(RoomStatus.MINE, second.state.value.statusMap[id])
+        assertEquals(listOf("$id|2026-11-25|8|8"), handle.get<ArrayList<String>>(MapViewModel.BOOKINGS))
+        val copy = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+        val third = MapViewModel(repository(), time, copy)
+        assertEquals(first.state.value, third.state.value)
+        // Reusing a live repository must not append the restored records twice.
+        MapViewModel(third.repository, time, copy)
+        assertEquals(1, third.repository.bookings.count { it.owner == BookingOwner.ME })
+    }
+
+    @Test fun setSlotPrunesAndEmitsCodesWhileKeepingDetail() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val current = vm.state.value
+        val candidate = vm.repository.bookings.first { it.date == testDate &&
+            current.statusMap[it.roomId] == RoomStatus.FREE }
+        vm.toggleRoom(candidate.roomId)
+        val effect = effectFrom(vm) { vm.setSlot(TimeSlot(testDate, candidate.startPeriod, candidate.endPeriod)) }
+        assertEquals(Effect.SelectionPruned(listOf(candidate.roomId)), effect)
+        assertTrue(vm.state.value.selectedIds.isEmpty())
+        assertEquals(candidate.roomId, vm.state.value.detailRoomId)
+        assertEquals(RoomStatus.BOOKED, vm.state.value.statusMap[candidate.roomId])
+    }
+
+    @Test fun filteredSelectionRemovalAndDetailChangesUseSameState() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val ids = vm.state.value.statusMap.filterValues { it == RoomStatus.FREE }.keys.take(2)
+        ids.forEach(vm::toggleRoom)
+        vm.setFilter(FilterCriteria(query = "Z99"))
+        assertEquals(ids, vm.state.value.selectedIds)
+        assertTrue(vm.state.value.matchingIds!!.isEmpty())
+        vm.removeSelected(ids.first())
+        vm.setDetailRoom(ids.first())
+        assertEquals(listOf(ids.last()), vm.state.value.selectedIds)
+        assertEquals(ids.first(), vm.state.value.detailRoomId)
+        assertEquals(12, vm.state.value.detailPeriods.size)
+        assertTrue(vm.state.value.detailHistory.size <= 20)
+        assertEquals(vm.state.value.detailHistory.sortedWith(compareByDescending<com.example.hcmusroommap.domain.model.Booking> { it.date }
+            .thenByDescending { it.startPeriod }.thenByDescending { it.endPeriod }), vm.state.value.detailHistory)
+    }
 
     @Test fun defaultSlotUsesInjectedClockAndTomorrowAfterSchool() {
         val current = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
