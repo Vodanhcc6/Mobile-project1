@@ -1,0 +1,87 @@
+package com.example.hcmusroommap.geometry
+
+import kotlin.math.max
+import kotlin.math.min
+
+data class CameraTarget(val scale: Float, val offsetX: Float, val offsetY: Float)
+data class CameraSnapshot(val centerWorldX: Float, val centerWorldY: Float, val relScale: Float)
+
+/** Offsets are screen pixels; content bounds need not start at the world origin. */
+class CameraTransform(val contentBounds: WorldRect) {
+    var scale = 1f; private set
+    var offsetX = 0f; private set
+    var offsetY = 0f; private set
+    var width = 0f; private set
+    var height = 0f; private set
+    val fitScale: Float get() = if (width > 0 && height > 0)
+        min(width / contentBounds.width, height / contentBounds.height) else 1f
+    val minScale: Float get() = fitScale * 0.8f
+    val maxScale: Float get() = max(6f, fitScale)
+    val margin: Float get() = min(width, height) * 0.25f
+
+    fun screenToWorld(x: Float, y: Float, out: FloatArray) {
+        out[0] = (x - offsetX) / scale; out[1] = (y - offsetY) / scale
+    }
+    fun worldToScreen(x: Float, y: Float, out: FloatArray) {
+        out[0] = x * scale + offsetX; out[1] = y * scale + offsetY
+    }
+    fun screenToWorld(x: Float, y: Float) = Vec2((x - offsetX) / scale, (y - offsetY) / scale)
+    fun worldToScreen(x: Float, y: Float) = Vec2(x * scale + offsetX, y * scale + offsetY)
+
+    fun setViewport(w: Float, h: Float) {
+        require(w >= 0 && h >= 0 && w.isFinite() && h.isFinite())
+        if (w == 0f || h == 0f) return
+        val previous = if (width > 0 && height > 0) snapshot() else null
+        width = w; height = h
+        if (previous == null) apply(defaultView()) else restore(previous)
+    }
+
+    fun panBy(dx: Float, dy: Float): Boolean = set(scale, offsetX + dx, offsetY + dy)
+
+    fun zoomBy(factor: Float, fx: Float, fy: Float): Boolean {
+        if (!factor.isFinite() || factor <= 0f) return false
+        val next = (scale * factor).coerceIn(minScale, maxScale)
+        val ratio = next / scale
+        return set(next, fx - (fx - offsetX) * ratio, fy - (fy - offsetY) * ratio)
+    }
+
+    fun set(s: Float, x: Float, y: Float): Boolean {
+        require(s.isFinite() && x.isFinite() && y.isFinite())
+        val next = s.coerceIn(minScale, maxScale)
+        val nx = clampX(x, next); val ny = clampY(y, next)
+        val changed = next != scale || nx != offsetX || ny != offsetY
+        scale = next; offsetX = nx; offsetY = ny
+        return changed
+    }
+    fun apply(target: CameraTarget): Boolean = set(target.scale, target.offsetX, target.offsetY)
+
+    fun fitTo(rect: WorldRect, paddingPx: Float = 0f): CameraTarget {
+        require(rect.width > 0 && rect.height > 0 && paddingPx >= 0)
+        val s = min(max(1f, width - 2 * paddingPx) / rect.width,
+            max(1f, height - 2 * paddingPx) / rect.height).coerceIn(minScale, maxScale)
+        return centerOn(rect.centerX, rect.centerY, s)
+    }
+
+    /** Returns a bounded target without changing this camera. */
+    fun centerOn(worldX: Float, worldY: Float, scale: Float): CameraTarget {
+        require(worldX.isFinite() && worldY.isFinite() && scale.isFinite())
+        val s = scale.coerceIn(minScale, maxScale)
+        return CameraTarget(s, clampX(width / 2 - worldX * s, s),
+            clampY(height / 2 - worldY * s, s))
+    }
+    fun defaultView(): CameraTarget = fitTo(contentBounds)
+    fun snapshot() = CameraSnapshot((width / 2 - offsetX) / scale,
+        (height / 2 - offsetY) / scale, scale / fitScale)
+    fun restore(snapshot: CameraSnapshot) {
+        val s = (snapshot.relScale * fitScale).coerceIn(minScale, maxScale)
+        set(s, width / 2 - snapshot.centerWorldX * s, height / 2 - snapshot.centerWorldY * s)
+    }
+
+    private fun clampX(x: Float, s: Float): Float = clampAxis(x, width, contentBounds.left, contentBounds.right, s)
+    private fun clampY(y: Float, s: Float): Float = clampAxis(y, height, contentBounds.top, contentBounds.bottom, s)
+    private fun clampAxis(offset: Float, viewport: Float, start: Float, end: Float, s: Float): Float {
+        // Extremely thin content cannot expose a full margin: keep all of that axis visible.
+        val visible = min(margin, (end - start) * s)
+        return offset.coerceIn(visible - end * s, viewport - visible - start * s)
+    }
+}
