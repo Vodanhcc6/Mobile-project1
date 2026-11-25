@@ -1,3 +1,35 @@
 <resources>
     <string name="app_name">HCMUS Room Map</string>
+    <string name="map_description">Sơ đồ phòng học HCMUS Nguyễn Văn Cừ</string>
+    <string name="legend_title">Chú thích</string>
+    <string name="exit_focus">Thoát chế độ xem tòa</string>
+    <string name="focus_back">← %1$s</string>
+    <string name="floor_label">T%1$d</string>
+    <string name="room_capacity">%1$d chỗ</string>
+    <string name="status_free">Trống</string>
+    <string name="status_booked">Đã đặt</string>
+    <string name="status_mine">Của tôi</string>
+    <string name="status_unavailable">Bảo trì / không khả dụng</string>
+    <string name="today_date">Hôm nay %1$s</string>
+    <string name="slot_label">%1$s · Tiết %2$s (%3$s–%4$s)</string>
+    <string name="period_range">%1$d–%2$d</string>
+    <string name="room_info">%1$s · %2$s</string>
+    <string name="room_booking_info">%1$s · %2$s (tiết %3$s)</string>
+    <string name="selection_pruned">Đã bỏ chọn các phòng không còn trống: %1$s</string>
+    <string-array name="legend_labels">
+        <item>@string/status_free</item>
+        <item>@string/status_booked</item>
+        <item>@string/status_mine</item>
+        <item>@string/status_unavailable</item>
+        <item>Đang chọn</item>
+        <item>Không khớp bộ lọc</item>
+        <item>&lt;40% phòng đang dùng</item>
+        <item>40–70% phòng đang dùng</item>
+        <item>70–90% phòng đang dùng</item>
+        <item>≥90% phòng đang dùng</item>
+        <item>Phòng máy</item>
+        <item>Lab</item>
+        <item>Thư viện</item>
+        <item>Hội trường</item>
+    </string-array>
 </resources>

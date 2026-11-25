@@ -1,0 +1,22 @@
+<resources>
+    <color name="launcher_background">#245C49</color>
+    <color name="map_free">#B9E7BD</color>
+    <color name="map_booked">#F08061</color>
+    <color name="map_mine">#B79ADD</color>
+    <color name="map_unavailable">#66788189</color>
+    <color name="map_selected">#075AE0</color>
+    <color name="map_heat_low">#8ECEA0</color>
+    <color name="map_heat_medium">#F0D36E</color>
+    <color name="map_heat_high">#EDA55B</color>
+    <color name="map_heat_full">#E47770</color>
+    <color name="map_background">#F1F5F0</color>
+    <color name="map_body">#FFFFFF</color>
+    <color name="map_road">#CBD3D5</color>
+    <color name="map_yard">#D6E6CC</color>
+    <color name="map_parking">#D7DBE3</color>
+    <color name="map_canteen">#EBDDC8</color>
+    <color name="map_gate">#B8C9CC</color>
+    <color name="map_text">#20342D</color>
+    <color name="map_border">#708078</color>
+    <color name="map_dim">#4DF1F5F0</color>
+</resources>

@@ -1,0 +1,307 @@
+package com.example.hcmusroommap.ui.map
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.RectF
+import android.util.AttributeSet
+import android.util.Log
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.ViewConfiguration
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import com.example.hcmusroommap.BuildConfig
+import com.example.hcmusroommap.R
+import com.example.hcmusroommap.domain.model.RoomStatus
+import com.example.hcmusroommap.domain.model.RoomType
+import com.example.hcmusroommap.geometry.*
+import com.example.hcmusroommap.state.MapState
+
+/** A single rendering surface; gesture frames never leave this View as application state. */
+class CampusMapView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+    interface Listener {
+        fun onRoomTap(id: String)
+        fun onBuildingHeaderTap(id: String)
+        fun onEmptyTap()
+        fun onCameraSettled(snapshot: CameraSnapshot)
+    }
+    var listener: Listener? = null
+    private val paints = MapPaints(context)
+    private val density = paints.density
+    private var geometry: CampusGeometry? = null
+    private var camera: CameraTransform? = null
+    private var state: MapState? = null
+    private var pendingSnapshot: CameraSnapshot? = null
+    private val hitTester = HitTester()
+    private var buildings = emptyArray<BuildingDrawing>()
+    private var decorations = emptyArray<DecorationDrawing>()
+    private var world = RectF()
+    private val viewportStart = FloatArray(2)
+    private val viewportEnd = FloatArray(2)
+    private var animator: ValueAnimator? = null
+    private var multiTouch = false
+    private var dragged = false
+    private var tapDetected = false
+    private var downX = 0f
+    private var downY = 0f
+    private var lastScaleEnd = Long.MIN_VALUE
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private var focalX = 0f
+    private var focalY = 0f
+    var drawCount = 0L; private set
+    // Log a cached counter label; avoid string creation in drawing, including debug builds.
+    private val drawMessages = if (BuildConfig.DEBUG) Array(1024) { "draw counter modulo 1024: $it" } else emptyArray()
+
+    private class RoomDrawing(val id: String, val code: String, val capacity: String,
+        val type: RoomType, val rect: RectF) {
+        var status = RoomStatus.FREE
+        var selected = false
+        var filtered = false
+    }
+    private class BuildingDrawing(val id: String, val name: String, val rect: RectF,
+        val header: RectF, val floorRects: Array<RectF>, val floors: Array<String>, val rooms: Array<RoomDrawing>) {
+        var badge = ""
+        var heat = 0
+        var dimmed = false
+        var nameWidthPx = 0f
+        var badgeWidthPx = 0f
+    }
+    private class DecorationDrawing(val rect: RectF, val label: String, val kind: Int)
+
+    private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            multiTouch = true
+            focalX = detector.focusX; focalY = detector.focusY
+            return true
+        }
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            val c = camera ?: return false
+            val panned = c.panBy(detector.focusX - focalX, detector.focusY - focalY)
+            val zoomed = c.zoomBy(detector.scaleFactor, detector.focusX, detector.focusY)
+            focalX = detector.focusX; focalY = detector.focusY
+            if (panned || zoomed) invalidate()
+            return true
+        }
+        override fun onScaleEnd(detector: ScaleGestureDetector) { lastScaleEnd = android.os.SystemClock.uptimeMillis() }
+    })
+    private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+            // GestureDetector rebases its focal point on POINTER_UP, so the remaining finger can pan.
+            if (!scaleDetector.isInProgress && e2.pointerCount == 1 && camera?.panBy(-distanceX, -distanceY) == true) invalidate()
+            return true
+        }
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (multiTouch || dragged || (lastScaleEnd != Long.MIN_VALUE && e.eventTime - lastScaleEnd < 180)) return true
+            tapDetected = true
+            return true
+        }
+    })
+
+    init {
+        isClickable = true
+        contentDescription = context.getString(R.string.map_description)
+        // Every up event must toggle independently, including the second tap of a double tap.
+        gestureDetector.setOnDoubleTapListener(null)
+        gestureDetector.setIsLongpressEnabled(false)
+        scaleDetector.isQuickScaleEnabled = false
+        setBackgroundColor(context.getColor(R.color.map_background))
+    }
+
+    fun setCampus(value: CampusGeometry, snapshot: CameraSnapshot? = null) {
+        geometry = value
+        camera = CameraTransform(value.contentBounds)
+        pendingSnapshot = snapshot
+        world = RectF(0f, 0f, value.campus.worldWidth, value.campus.worldHeight)
+        buildings = value.grids.map { grid ->
+            BuildingDrawing(grid.building.id, grid.building.name, grid.rect.toRectF(), grid.header.toRectF(),
+                grid.labels.map { it.toRectF() }.toTypedArray(),
+                Array(grid.building.floors) { context.getString(R.string.floor_label, grid.building.floors - it) },
+                grid.roomIds.mapIndexed { index, id ->
+                    val room = value.campus.roomById(id)!!
+                    RoomDrawing(id, room.code, context.getString(R.string.room_capacity, room.capacity), room.type, grid.cells[index].toRectF())
+                }.toTypedArray())
+        }.toTypedArray()
+        paints.headerText.textSize = 11f * density
+        for (b in buildings) b.nameWidthPx = paints.headerText.measureText(b.name)
+        decorations = value.campus.decorations.map {
+            DecorationDrawing(it.rect.toRectF(), it.label.orEmpty(), it.kind.ordinal)
+        }.toTypedArray()
+        if (width > 0 && height > 0) resizeCamera(width, height)
+        val previous = state
+        state = null
+        if (previous != null) setState(previous)
+    }
+
+    fun setState(value: MapState) {
+        if (value == state) return
+        val occupancyChanged = value.occupancy != state?.occupancy
+        state = value
+        for (b in buildings) {
+            if (occupancyChanged) {
+                val occupancy = value.occupancy.getValue(b.id)
+                b.badge = "${occupancy.used}/${occupancy.total}"
+                paints.badgeText.textSize = 10f * density
+                b.badgeWidthPx = paints.badgeText.measureText(b.badge)
+                b.heat = occupancy.level.ordinal
+            }
+            b.dimmed = value.focusedBuildingId != null && value.focusedBuildingId != b.id
+            for (room in b.rooms) {
+                room.status = value.statusMap.getValue(room.id)
+                room.selected = room.id in value.selectedIds
+                room.filtered = value.matchingIds?.contains(room.id) == false
+            }
+        }
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        animator?.cancel()
+        resizeCamera(w, h)
+    }
+    private fun resizeCamera(w: Int, h: Int) {
+        val c = camera ?: return
+        c.setViewport(w.toFloat(), h.toFloat())
+        pendingSnapshot?.let { c.restore(it); pendingSnapshot = null }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val c = camera ?: return
+        drawCount++
+        if (BuildConfig.DEBUG) Log.d("CampusMapView", drawMessages[(drawCount % 1024).toInt()])
+        c.screenToWorld(0f, 0f, viewportStart)
+        c.screenToWorld(width.toFloat(), height.toFloat(), viewportEnd)
+        canvas.save()
+        canvas.translate(c.offsetX, c.offsetY)
+        canvas.scale(c.scale, c.scale)
+        canvas.drawRect(world, paints.background)
+        paints.text.textSize = 9f * density / c.scale
+        for (decoration in decorations) {
+            canvas.drawRect(decoration.rect, paints.decorations[decoration.kind])
+            canvas.drawText(decoration.label, decoration.rect.centerX(), decoration.rect.centerY() + 4f, paints.text)
+        }
+        val cellPixels = LayoutSpec.CELL_WIDTH * c.scale
+        paints.headerText.textSize = 11f * density / c.scale
+        paints.badgeText.textSize = 10f * density / c.scale
+        for (b in buildings) {
+            val r = b.rect
+            if (r.right < viewportStart[0] || r.left > viewportEnd[0] ||
+                r.bottom < viewportStart[1] || r.top - 32f * density / c.scale > viewportEnd[1]) continue
+            canvas.drawRect(r, paints.body)
+            canvas.drawRect(r, paints.border)
+            canvas.drawRect(b.header, paints.heat[b.heat])
+            // At overview scale, stack constant-size labels upward from the header bottom.
+            val inset = 3f * density / c.scale
+            val roomForOneLine = (b.nameWidthPx + b.badgeWidthPx) / c.scale + inset * 3 < r.width()
+            val baseline = b.header.bottom - inset
+            canvas.drawText(b.name, r.left + inset,
+                if (roomForOneLine) baseline else baseline - 12f * density / c.scale, paints.headerText)
+            canvas.drawText(b.badge, r.right - inset, baseline, paints.badgeText)
+            paints.text.textSize = 10f
+            for (i in b.floors.indices) {
+                val label = b.floorRects[i]
+                canvas.drawText(b.floors[i], label.centerX(), label.centerY() + 3f, paints.text)
+            }
+            for (room in b.rooms) {
+                val rect = room.rect
+                val strokeMargin = 3f * density / c.scale
+                if (room.filtered) canvas.saveLayerAlpha(rect.left - strokeMargin, rect.top - strokeMargin,
+                    rect.right + strokeMargin, rect.bottom + strokeMargin, 51)
+                paints.drawCell(canvas, rect, room.status, room.type)
+                if (cellPixels >= 44f * density) {
+                    paints.text.textSize = 8f
+                    canvas.drawText(room.code, rect.centerX(), rect.top + 13f, paints.text)
+                }
+                if (cellPixels > 110f * density) {
+                    paints.drawType(canvas, room.type, rect.left + 7f, rect.bottom - 7f)
+                    paints.text.textSize = 5.5f
+                    canvas.drawText(room.capacity, rect.centerX() + 4f, rect.bottom - 4f, paints.text)
+                }
+                if (room.selected) paints.drawSelection(canvas, rect, c.scale)
+                if (room.filtered) canvas.restore()
+            }
+            if (b.dimmed) canvas.drawRect(r, paints.dim)
+        }
+        canvas.restore()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        tapDetected = false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            animator?.cancel()
+            multiTouch = false; dragged = false
+            downX = event.x; downY = event.y
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        if (event.pointerCount > 1) multiTouch = true
+        if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+            val dx = event.x - downX; val dy = event.y - downY
+            if (dx * dx + dy * dy > touchSlop * touchSlop) dragged = true
+        }
+        scaleDetector.onTouchEvent(event)
+        gestureDetector.onTouchEvent(event)
+        if (tapDetected) {
+            // Dispatch the accessibility click exactly once, after the detector accepts a tap.
+            performClick()
+            val c = camera
+            val g = geometry
+            if (c != null && g != null) {
+                when (val hit = hitTester.hit(event.x, event.y, c, g, 6 * density)) {
+                    is HitResult.Room -> listener?.onRoomTap(hit.id)
+                    is HitResult.BuildingHeader -> listener?.onBuildingHeaderTap(hit.id)
+                    HitResult.None -> listener?.onEmptyTap()
+                }
+            }
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            parent?.requestDisallowInterceptTouchEvent(false)
+            reportCamera()
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+
+    fun focusBuilding(id: String) {
+        val g = geometry ?: return
+        camera?.let { animateTo(it.fitTo(g.buildingRect(id), 24f * density)) }
+    }
+    fun animateToRoom(roomId: String) {
+        val g = geometry ?: return
+        val c = camera ?: return
+        val room = g.roomRect(roomId)
+        val targetScale = maxOf(c.scale, minOf(c.maxScale, c.fitScale * 3f))
+        animateTo(c.centerOn(room.centerX, room.centerY, targetScale))
+    }
+    fun resetView() { camera?.let { animateTo(it.defaultView()) } }
+    fun animateTo(target: CameraTarget) {
+        val c = camera ?: return
+        animator?.cancel()
+        val startScale = c.scale; val startX = c.offsetX; val startY = c.offsetY
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 350
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener {
+                val f = it.animatedFraction
+                if (c.set(startScale + (target.scale - startScale) * f,
+                    startX + (target.offsetX - startX) * f, startY + (target.offsetY - startY) * f)) invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { reportCamera() }
+            })
+            start()
+        }
+    }
+    fun reportCamera() { camera?.let { if (it.width > 0) listener?.onCameraSettled(it.snapshot()) } }
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        reportCamera()
+        super.onDetachedFromWindow()
+    }
+    private fun WorldRect.toRectF() = RectF(left, top, right, bottom)
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Keep the campus building inside the adaptive icon's central safe area. -->
+    <path
+        android:fillColor="#F1F5F0"
+        android:fillType="evenOdd"
+        android:pathData="M54,28 L78,40 L78,44 L30,44 L30,40 Z M34,47 L74,47 L74,72 L78,72 L78,77 L30,77 L30,72 L34,72 Z M40,51 L47,51 L47,58 L40,58 Z M51,51 L58,51 L58,58 L51,58 Z M62,51 L69,51 L69,58 L62,58 Z M40,62 L47,62 L47,69 L40,69 Z M62,62 L69,62 L69,69 L62,69 Z M51,63 L58,63 L58,77 L51,77 Z" />
+</vector>
