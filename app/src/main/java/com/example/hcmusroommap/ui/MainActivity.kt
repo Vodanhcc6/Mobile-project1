@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     private val clock = Clock.systemDefaultZone()
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
     private lateinit var labels: MapLabels
-    private lateinit var sheet: BottomSheetBehavior<FrameLayout>
+    private var sheet: BottomSheetBehavior<FrameLayout>? = null
     private lateinit var selectedAdapter: SelectedRoomAdapter
     private var searchJob: Job? = null
     private var syncingSearch = false
@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     }
     private val focusBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (viewModel.state.value.sheetExpanded || sheet.state == BottomSheetBehavior.STATE_EXPANDED)
+            if (viewModel.state.value.sheetExpanded || sheet?.state == BottomSheetBehavior.STATE_EXPANDED)
                 viewModel.setSheetExpanded(false)
             else exitFocus()
         }
@@ -280,24 +280,27 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     }
 
     private fun setupSheet() {
-        sheet = BottomSheetBehavior.from(binding.bottomSheet)
-        sheet.isHideable = false
-        sheet.isFitToContents = false
-        sheet.isGestureInsetBottomIgnored = true
-        sheet.skipCollapsed = false
-        sheet.state = if (viewModel.state.value.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
-        sheet.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
-            override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
-            override fun onStateChanged(bottomSheet: View, newState: Int) {
-                // Both gestures can choose HALF_EXPANDED; it shares the expanded position.
-                if (newState == BottomSheetBehavior.STATE_HALF_EXPANDED) {
-                    sheet.state = BottomSheetBehavior.STATE_EXPANDED
-                    return
+        binding.bottomSheet?.let { bottomSheet ->
+            val behavior = BottomSheetBehavior.from(bottomSheet)
+            sheet = behavior
+            behavior.isHideable = false
+            behavior.isFitToContents = false
+            behavior.isGestureInsetBottomIgnored = true
+            behavior.skipCollapsed = false
+            behavior.state = if (viewModel.state.value.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
+            behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+                override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
+                override fun onStateChanged(bottomSheet: View, newState: Int) {
+                    // Both gestures can choose HALF_EXPANDED; it shares the expanded position.
+                    if (newState == BottomSheetBehavior.STATE_HALF_EXPANDED) {
+                        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                        return
+                    }
+                    if (newState == BottomSheetBehavior.STATE_COLLAPSED || newState == BottomSheetBehavior.STATE_EXPANDED)
+                        viewModel.setSheetExpanded(newState == BottomSheetBehavior.STATE_EXPANDED)
                 }
-                if (newState == BottomSheetBehavior.STATE_COLLAPSED || newState == BottomSheetBehavior.STATE_EXPANDED)
-                    viewModel.setSheetExpanded(newState == BottomSheetBehavior.STATE_EXPANDED)
-            }
-        })
+            })
+        }
         binding.sheetHeader.setOnClickListener { viewModel.setSheetExpanded(!viewModel.state.value.sheetExpanded) }
         binding.bookSelected.setOnClickListener { viewModel.bookSelected() }
         selectedAdapter = SelectedRoomAdapter(locate = {
@@ -313,12 +316,17 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     private fun renderSheet(state: MapState) {
         val campus = viewModel.repository.campus
         val summary = SheetSummary.from(state, campus, labels)
+        val showSummary = binding.sidePanel == null || state.sheetExpanded
+        binding.sheetSummary.isVisible = showSummary
         binding.sheetSummary.text = summary.text
-        binding.sheetSlot.isVisible = summary.showSlot
+        binding.sheetSlot.isVisible = showSummary && summary.showSlot
         binding.sheetSlot.text = binding.slotText.text
-        binding.bookSelected.isVisible = summary.canBook
-        if (previousState?.sheetExpanded != state.sheetExpanded)
-            sheet.state = if (state.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
+        binding.bookSelected.isVisible = showSummary && summary.canBook
+        binding.sheetScroll.isVisible = showSummary
+        if (previousState?.sheetExpanded != state.sheetExpanded) {
+            sheet?.state = if (state.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
+            sizeOverlays()
+        }
         binding.selectedHeading.isVisible = state.selectedIds.isNotEmpty()
         selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
             val room = campus.roomById(id)!!
@@ -364,32 +372,59 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     }
 
     private fun sizeOverlays() {
-        if (!::sheet.isInitialized) return
+        if (!::selectedAdapter.isInitialized) return
         val root = binding.root
         val w = root.width - root.paddingLeft - root.paddingRight
         val h = root.height - root.paddingTop - root.paddingBottom
         if (w <= 0 || h <= 0 || binding.topStrip.height == 0) return
-        val margin = (12 * resources.displayMetrics.density).toInt()
-        val top = binding.topStrip.bottom - root.paddingTop + margin
+        val density = resources.displayMetrics.density
+        val margin = (12 * density).toInt()
+        val panel = binding.sidePanel
+        val top = binding.topStrip.bottom - root.paddingTop + if (panel == null) margin else 0
+        val panelWidth = if (panel == null) 0 else if (viewModel.state.value.sheetExpanded)
+            (w * 0.36f).toInt().coerceIn((280 * density).toInt(), (420 * density).toInt())
+            else (56 * density).toInt()
         val params = binding.legendCard.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
         // Stay to the right of the center in both orientations, with independently scrollable content.
         val width = (w * if (w > h) 0.30f else 0.45f).toInt()
         val height = (h * 0.48f).toInt().coerceAtMost((h - top - margin).coerceAtLeast(1))
-        if (params.width != width || params.height != height || params.topMargin != top) {
+        if (params.width != width || params.height != height || params.topMargin != top ||
+            params.marginEnd != margin + panelWidth) {
             params.width = width; params.height = height; params.topMargin = top
+            params.marginEnd = margin + panelWidth
             binding.legendCard.layoutParams = params
         }
         val chip = binding.backChip.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
         if (chip.topMargin != top) { chip.topMargin = top; binding.backChip.layoutParams = chip }
+        if (panel != null) {
+            val panelParams = panel.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
+            val panelHeight = (h - top).coerceAtLeast(1)
+            if (panelParams.width != panelWidth || panelParams.height != panelHeight || panelParams.topMargin != top) {
+                panelParams.width = panelWidth; panelParams.height = panelHeight; panelParams.topMargin = top
+                panel.layoutParams = panelParams
+            }
+            val expanded = viewModel.state.value.sheetExpanded
+            val headerHeight = if (expanded) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT
+            if (binding.sheetHeader.layoutParams.height != headerHeight)
+                binding.sheetHeader.layoutParams = binding.sheetHeader.layoutParams.apply { this.height = headerHeight }
+            val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            binding.campusMap.setInsets(if (rtl) panelWidth.toFloat() else 0f, top.toFloat(),
+                if (rtl) 0f else panelWidth.toFloat(), navigationInset.toFloat())
+            binding.emptyCard.translationX = (if (rtl) panelWidth else -panelWidth) / 2f
+            binding.emptyCard.translationY = (top - navigationInset) / 2f
+            return
+        }
+        val sheet = sheet ?: return
+        val bottomSheet = binding.bottomSheet ?: return
         val sheetHeight = (h * 0.60f).toInt().coerceAtLeast(1)
-        val peek = ((120 * resources.displayMetrics.density).toInt() + navigationInset).coerceAtMost(sheetHeight)
+        val peek = ((104 * density).toInt() + navigationInset).coerceAtMost(sheetHeight)
         sheet.maxHeight = sheetHeight
         sheet.expandedOffset = root.height - sheetHeight
         // Any nested-scroll half stop coincides with the single expanded position.
         sheet.halfExpandedRatio = sheetHeight.toFloat() / root.height
         sheet.peekHeight = peek
-        if (binding.bottomSheet.layoutParams.height != sheetHeight) {
-            binding.bottomSheet.layoutParams = binding.bottomSheet.layoutParams.apply { this.height = sheetHeight }
+        if (bottomSheet.layoutParams.height != sheetHeight) {
+            bottomSheet.layoutParams = bottomSheet.layoutParams.apply { this.height = sheetHeight }
         }
         val headerHeight = (peek - navigationInset).coerceAtLeast(1)
         if (binding.sheetHeader.layoutParams.height != headerHeight)
@@ -422,7 +457,9 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
                     bookings.joinToString(", ") { labels.periodLabel(it.startPeriod, it.endPeriod) })
             }
         }
-        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).setAnchorView(binding.bottomSheet).show()
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).apply {
+            binding.bottomSheet?.let { setAnchorView(it) }
+        }.show()
     }
 
     override fun onMapTouch() = dismissSearch()

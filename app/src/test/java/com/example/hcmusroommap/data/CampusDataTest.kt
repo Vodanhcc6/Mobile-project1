@@ -55,8 +55,8 @@ class CampusDataTest {
 
     @Test fun metadataPreservesRatesOriginsAndDecorations() {
         val campus = realCampus()
-        assertEquals(1800f, campus.worldWidth, 0f)
-        assertEquals(1200f, campus.worldHeight, 0f)
+        assertEquals(1100f, campus.worldWidth, 0f)
+        assertEquals(928f, campus.worldHeight, 0f)
         assertEquals(mapOf("I" to 0.65, "TV" to 0.20, "E" to 0.60, "B" to 0.50,
             "C" to 0.45, "F" to 0.40, "HT" to 0.15), campus.buildings.associate { it.id to it.busyRate })
         assertEquals(setOf(*DecorationKind.values()), campus.decorations.map { it.kind }.toSet())
@@ -65,7 +65,7 @@ class CampusDataTest {
             assertFalse(it.label.isNullOrBlank())
         }
         assertEquals("Tòa I", campus.building("I")!!.name)
-        assertEquals(100f, campus.building("I")!!.origin.x, 0f)
+        assertEquals(24f, campus.building("I")!!.origin.x, 0f)
     }
 
     @Test fun rejectsDuplicateCodeAcrossBuildings() {

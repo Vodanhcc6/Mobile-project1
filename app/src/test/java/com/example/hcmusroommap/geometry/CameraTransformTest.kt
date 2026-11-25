@@ -1,13 +1,102 @@
 package com.example.hcmusroommap.geometry
 
+import com.example.hcmusroommap.realCampus
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.max
 import kotlin.math.min
 
 class CameraTransformTest {
+    private data class Viewport(val width: Float, val height: Float, val left: Float,
+        val top: Float, val right: Float, val bottom: Float)
     private val bounds = WorldRect(-40f, 60f, 1840f, 1180f)
     private fun camera() = CameraTransform(bounds).apply { setViewport(1080f, 2200f) }
+
+    @Test fun realCampusDefaultIsLargeEnoughAndFullyVisibleInBothOrientations() {
+        val geometry = CampusGeometry(realCampus())
+        // Portrait, landscape expanded, landscape collapsed, and the actual 56dp strip
+        // plus representative 24dp status / 8dp gesture bars at density 3.4.
+        val cases = listOf(
+            Viewport(1220f, 2712f, 0f, 540f, 0f, 420f),
+            Viewport(2712f, 1220f, 0f, 150f, 2712f * 0.36f, 0f),
+            Viewport(2712f, 1220f, 0f, 150f, 56f * 3.4f, 0f),
+            Viewport(2712f, 1220f - 24f * 3.4f, 0f, 56f * 3.4f, 2712f * 0.36f, 0f),
+            Viewport(2712f, 1220f - 24f * 3.4f, 0f, 56f * 3.4f, 2712f * 0.36f, 8f * 3.4f)
+        )
+        for ((w, h, left, top, right, bottom) in cases) {
+            val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds)
+            c.setInsets(left, top, right, bottom)
+            c.setViewport(w, h)
+            assertTrue("Default scale ${c.scale} for $w x $h", c.scale >= 1.05f)
+            assertTrue(40f * c.scale >= 42f)
+            assertEquals(c.defaultView().scale, c.scale, 0.0001f)
+            for (rect in geometry.grids.map { it.rect } + geometry.campus.decorations.map { it.rect }) {
+                val a = c.worldToScreen(rect.left, rect.top)
+                val b = c.worldToScreen(rect.right, rect.bottom)
+                assertTrue(a.x >= left && a.y >= top)
+                assertTrue(b.x <= w - right && b.y <= h - bottom)
+            }
+            if (w > h) assertTrue(h - top - bottom >= 1220f * 0.75f)
+        }
+    }
+
+    @Test fun fourSideInsetsCenterFitAndRoomTargetsInTheVisibleRectangle() {
+        for ((left, right) in listOf(80f to 900f, 900f to 80f)) {
+            val c = CameraTransform(bounds).apply {
+                setInsets(left, 150f, right, 30f)
+                setViewport(2712f, 1220f)
+            }
+            val cx = (left + 2712f - right) / 2f
+            val cy = (150f + 1220f - 30f) / 2f
+            val center = c.worldToScreen(bounds.centerX, bounds.centerY)
+            assertEquals(cx, center.x, 0.001f)
+            assertEquals(cy, center.y, 0.001f)
+            assertEquals(min((2712f - left - right) / bounds.width, 1040f / bounds.height), c.scale, 0.001f)
+            val rect = WorldRect(100f, 200f, 600f, 600f)
+            c.apply(c.fitTo(rect, 24f))
+            val a = c.worldToScreen(rect.left, rect.top)
+            val b = c.worldToScreen(rect.right, rect.bottom)
+            assertTrue(a.x >= left + 23.99f && a.y >= 173.99f)
+            assertTrue(b.x <= 2712f - right - 23.99f && b.y <= 1166.01f)
+            c.apply(c.centerOn(500f, 500f, 3f))
+            assertEquals(cx, c.worldToScreen(500f, 500f).x, 0.001f)
+            assertEquals(cy, c.worldToScreen(500f, 500f).y, 0.001f)
+        }
+    }
+
+    @Test fun panelTogglingAndPortraitLandscapeRoundTripPreserveSnapshot() {
+        val geometry = CampusGeometry(realCampus())
+        val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds).apply {
+            setInsets(0f, 540f, 0f, 420f)
+            setViewport(1220f, 2712f)
+            apply(centerOn(650f, 450f, fitScale * 2f))
+        }
+        val saved = c.snapshot()
+        fun assertSnapshot() {
+            assertEquals(saved.centerWorldX, c.snapshot().centerWorldX, 0.001f)
+            assertEquals(saved.centerWorldY, c.snapshot().centerWorldY, 0.001f)
+            assertEquals(saved.relScale, c.snapshot().relScale, 0.001f)
+        }
+        c.setViewport(2712f, 1220f)
+        for ((left, right) in listOf(0f to 976f, 0f to 190f, 976f to 0f)) {
+            c.setInsets(left, 150f, right, 0f)
+            assertSnapshot()
+            val recreated = CameraTransform(geometry.contentBounds, geometry.overviewBounds).apply {
+                setViewport(2712f, 1220f)
+                setInsets(left, 150f, right, 0f)
+                restore(saved)
+            }
+            assertEquals(c.scale, recreated.scale, 0.001f)
+            assertEquals(c.offsetX, recreated.offsetX, 0.001f)
+            assertEquals(c.offsetY, recreated.offsetY, 0.001f)
+        }
+        c.setViewport(1220f, 2712f)
+        c.setInsets(0f, 540f, 0f, 420f)
+        assertSnapshot()
+        c.panBy(-1e6f, -1e6f)
+        assertEquals(c.margin, geometry.contentBounds.right * c.scale + c.offsetX, 0.001f)
+        assertEquals(c.margin, geometry.contentBounds.bottom * c.scale + c.offsetY, 0.001f)
+    }
 
     @Test fun insetsCenterDefaultAndRoomTargetsInVisibleBand() {
         for ((width, height) in listOf(1080f to 2200f, 2200f to 1080f)) {

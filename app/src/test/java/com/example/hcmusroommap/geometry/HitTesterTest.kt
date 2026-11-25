@@ -8,7 +8,7 @@ class HitTesterTest {
     private val campus = realCampus()
     private val geometry = CampusGeometry(campus)
     private val tester = HitTester()
-    private fun camera() = CameraTransform(geometry.contentBounds).apply { setViewport(1080f, 2200f) }
+    private fun camera() = CameraTransform(geometry.contentBounds, geometry.overviewBounds).apply { setViewport(1080f, 2200f) }
     private fun hit(c: CameraTransform, x: Float, y: Float, tolerance: Float = 6f): HitResult {
         val screen = c.worldToScreen(x, y)
         return tester.hit(screen.x, screen.y, c, geometry, tolerance)
@@ -75,6 +75,7 @@ class HitTesterTest {
             val label = geometry.floorLabelRect(b.id, 1)
             assertEquals(HitResult.None, hit(c, label.centerX, label.centerY))
         }
-        assertEquals(HitResult.None, hit(c, 900f, 545f))
+        val road = campus.decorations.first { it.kind == com.example.hcmusroommap.domain.model.DecorationKind.ROAD }.rect
+        assertEquals(HitResult.None, hit(c, road.centerX, road.centerY))
     }
 }

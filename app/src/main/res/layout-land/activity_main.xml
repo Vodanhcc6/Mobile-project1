@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.example.hcmusroommap.ui.map.CampusMapView
+        android:id="@+id/campusMap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/topStrip"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginHorizontal="8dp"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="4dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp">
+            <TextView
+                android:id="@+id/slotText"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="0.8"
+                android:gravity="center_vertical"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textSize="13sp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/currentSlot"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/current_slot" />
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/searchLayout"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="220dp"
+                android:layout_height="match_parent"
+                android:hint="@string/search_code"
+                app:endIconMode="clear_text">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/searchField"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:paddingVertical="8dp"
+                    android:inputType="textCapCharacters"
+                    android:imeOptions="actionDone"
+                    android:maxLines="1"
+                    android:saveEnabled="false" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <HorizontalScrollView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.2"
+                android:scrollbars="none">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical">
+                    <com.google.android.material.chip.Chip android:id="@+id/buildingFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_building" app:ensureMinTouchTargetSize="true" />
+                    <com.google.android.material.chip.Chip android:id="@+id/typeFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_type" app:ensureMinTouchTargetSize="true" />
+                    <com.google.android.material.chip.Chip android:id="@+id/statusFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_status" app:ensureMinTouchTargetSize="true" />
+                    <com.google.android.material.chip.Chip android:id="@+id/clearFilters" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear_filters" android:visibility="gone" app:ensureMinTouchTargetSize="true" />
+                </LinearLayout>
+            </HorizontalScrollView>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/legendToggle"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/legend_title" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.chip.Chip
+        android:id="@+id/backChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="80dp"
+        android:contentDescription="@string/exit_focus"
+        android:visibility="gone"
+        app:ensureMinTouchTargetSize="true" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/legendCard"
+        android:layout_width="160dp"
+        android:layout_height="240dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="80dp"
+        android:layout_marginEnd="12dp"
+        android:visibility="gone"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="8dp">
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+            <LinearLayout
+                android:id="@+id/legendRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="8dp" />
+        </ScrollView>
+    </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.card.MaterialCardView android:id="@+id/emptyCard" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:layout_margin="24dp" android:visibility="gone" app:cardCornerRadius="12dp" app:cardElevation="6dp">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/no_matches" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/emptyClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear_filters" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/sidePanel"
+        android:layout_width="56dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="56dp"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="10dp">
+        <LinearLayout android:id="@+id/sheetContent" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:id="@+id/sheetHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingVertical="4dp" android:orientation="vertical" android:paddingHorizontal="12dp" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:contentDescription="@string/toggle_sheet">
+            <TextView android:id="@+id/panelHandle" android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center" android:text="@string/panel_handle" android:textSize="24sp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/sheetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:paddingTop="2dp" />
+            <TextView android:id="@+id/sheetSlot" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/bookSelected" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/book_mock" android:visibility="gone" />
+        </LinearLayout>
+        <androidx.core.widget.NestedScrollView android:id="@+id/sheetScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView android:id="@+id/selectedHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/selected_rooms" android:textStyle="bold" />
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/selectedRooms" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
+                <LinearLayout android:id="@+id/detailSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                    <TextView android:id="@+id/detailTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" android:paddingTop="12dp" />
+                    <com.example.hcmusroommap.ui.sheet.PeriodTimelineView android:id="@+id/periodTimeline" android:layout_width="match_parent" android:layout_height="64dp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/recent_history" android:textStyle="bold" />
+                    <TextView android:id="@+id/historyRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/floorRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

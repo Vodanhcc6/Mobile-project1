@@ -49,6 +49,8 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     private var flashVisible = true
     private var topInset = 0f
     private var bottomInset = 0f
+    private var leftInset = 0f
+    private var rightInset = 0f
     private var multiTouch = false
     private var dragged = false
     private var tapDetected = false
@@ -122,8 +124,8 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
 
     fun setCampus(value: CampusGeometry, snapshot: CameraSnapshot? = null) {
         geometry = value
-        camera = CameraTransform(value.contentBounds)
-        camera?.setInsets(topInset, bottomInset)
+        camera = CameraTransform(value.contentBounds, value.overviewBounds)
+        camera?.setInsets(leftInset, topInset, rightInset, bottomInset)
         pendingSnapshot = snapshot
         world = RectF(0f, 0f, value.campus.worldWidth, value.campus.worldHeight)
         buildings = value.grids.map { grid ->
@@ -300,12 +302,14 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         animateTo(c.centerOn(room.centerX, room.centerY, targetScale))
     }
     fun resetView() { camera?.let { animateTo(it.defaultView()) } }
-    fun setInsets(top: Float, bottom: Float) {
-        if (topInset == top && bottomInset == bottom) return
-        topInset = top; bottomInset = bottom
+    fun setInsets(top: Float, bottom: Float) = setInsets(0f, top, 0f, bottom)
+
+    fun setInsets(left: Float, top: Float, right: Float, bottom: Float) {
+        if (leftInset == left && topInset == top && rightInset == right && bottomInset == bottom) return
+        leftInset = left; topInset = top; rightInset = right; bottomInset = bottom
         val c = camera ?: return
         animator?.cancel()
-        c.setInsets(top, bottom)
+        c.setInsets(left, top, right, bottom)
         invalidate()
     }
     fun animateToFloor(buildingId: String, floor: Int) {

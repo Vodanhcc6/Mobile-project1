@@ -2,6 +2,7 @@ package com.example.hcmusroommap.geometry
 
 import com.example.hcmusroommap.domain.model.Building
 import com.example.hcmusroommap.domain.model.Campus
+import com.example.hcmusroommap.domain.model.DecorationKind
 import kotlin.math.max
 import kotlin.math.min
 
@@ -60,18 +61,28 @@ class CampusGeometry(val campus: Campus) {
         for (grid in grids) for (i in grid.roomIds.indices) put(grid.roomIds[i], grid.cells[i])
     }
     val contentBounds: WorldRect
+    /** Default framing excludes decorative empty margins; panning still uses contentBounds. */
+    val overviewBounds: WorldRect
 
     init {
         require(grids.isNotEmpty())
+        contentBounds = union(grids.map { it.rect } + campus.decorations.map { it.rect })
+            .inflate(LayoutSpec.CONTENT_PADDING)
+        overviewBounds = union(grids.map { it.rect } + campus.decorations.filter {
+            it.kind == DecorationKind.ROAD || it.kind == DecorationKind.GATE
+        }.map { it.rect }).inflate(16f)
+    }
+
+    private fun union(rects: List<WorldRect>): WorldRect {
         var left = Float.POSITIVE_INFINITY
         var top = Float.POSITIVE_INFINITY
         var right = Float.NEGATIVE_INFINITY
         var bottom = Float.NEGATIVE_INFINITY
-        for (rect in grids.map { it.rect } + campus.decorations.map { it.rect }) {
+        for (rect in rects) {
             left = min(left, rect.left); top = min(top, rect.top)
             right = max(right, rect.right); bottom = max(bottom, rect.bottom)
         }
-        contentBounds = WorldRect(left, top, right, bottom).inflate(LayoutSpec.CONTENT_PADDING)
+        return WorldRect(left, top, right, bottom)
     }
 
     fun grid(id: String): BuildingGrid = byBuilding.getValue(id)

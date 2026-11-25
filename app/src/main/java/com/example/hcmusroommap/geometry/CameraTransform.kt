@@ -7,7 +7,7 @@ data class CameraTarget(val scale: Float, val offsetX: Float, val offsetY: Float
 data class CameraSnapshot(val centerWorldX: Float, val centerWorldY: Float, val relScale: Float)
 
 /** Offsets are screen pixels; content bounds need not start at the world origin. */
-class CameraTransform(val contentBounds: WorldRect) {
+class CameraTransform(val contentBounds: WorldRect, val overviewBounds: WorldRect = contentBounds) {
     var scale = 1f; private set
     var offsetX = 0f; private set
     var offsetY = 0f; private set
@@ -15,10 +15,14 @@ class CameraTransform(val contentBounds: WorldRect) {
     var height = 0f; private set
     private var topInset = 0f
     private var bottomInset = 0f
+    private var leftInset = 0f
+    private var rightInset = 0f
+    private val visibleWidth: Float get() = max(1f, width - leftInset - rightInset)
+    private val visibleCenterX: Float get() = leftInset + visibleWidth / 2
     private val visibleHeight: Float get() = max(1f, height - topInset - bottomInset)
     private val visibleCenterY: Float get() = topInset + visibleHeight / 2
     val fitScale: Float get() = if (width > 0 && height > 0)
-        min(width / contentBounds.width, visibleHeight / contentBounds.height) else 1f
+        min(visibleWidth / overviewBounds.width, visibleHeight / overviewBounds.height) else 1f
     val minScale: Float get() = fitScale * 0.8f
     val maxScale: Float get() = max(6f, fitScale)
     val margin: Float get() = min(width, height) * 0.25f
@@ -43,11 +47,14 @@ class CameraTransform(val contentBounds: WorldRect) {
     fun panBy(dx: Float, dy: Float): Boolean = set(scale, offsetX + dx, offsetY + dy)
 
     /** Preserve the visible world center and relative zoom when overlays change size. */
-    fun setInsets(top: Float, bottom: Float) {
-        require(top.isFinite() && bottom.isFinite() && top >= 0 && bottom >= 0)
-        if (top == topInset && bottom == bottomInset) return
+    fun setInsets(top: Float, bottom: Float) = setInsets(0f, top, 0f, bottom)
+
+    fun setInsets(left: Float, top: Float, right: Float, bottom: Float) {
+        require(left.isFinite() && top.isFinite() && right.isFinite() && bottom.isFinite() &&
+            left >= 0 && top >= 0 && right >= 0 && bottom >= 0)
+        if (left == leftInset && top == topInset && right == rightInset && bottom == bottomInset) return
         val previous = if (width > 0 && height > 0) snapshot() else null
-        topInset = top; bottomInset = bottom
+        leftInset = left; topInset = top; rightInset = right; bottomInset = bottom
         if (previous != null) restore(previous)
     }
 
@@ -70,7 +77,7 @@ class CameraTransform(val contentBounds: WorldRect) {
 
     fun fitTo(rect: WorldRect, paddingPx: Float = 0f): CameraTarget {
         require(rect.width > 0 && rect.height > 0 && paddingPx >= 0)
-        val s = min(max(1f, width - 2 * paddingPx) / rect.width,
+        val s = min(max(1f, visibleWidth - 2 * paddingPx) / rect.width,
             max(1f, visibleHeight - 2 * paddingPx) / rect.height).coerceIn(minScale, maxScale)
         return centerOn(rect.centerX, rect.centerY, s)
     }
@@ -79,15 +86,15 @@ class CameraTransform(val contentBounds: WorldRect) {
     fun centerOn(worldX: Float, worldY: Float, scale: Float): CameraTarget {
         require(worldX.isFinite() && worldY.isFinite() && scale.isFinite())
         val s = scale.coerceIn(minScale, maxScale)
-        return CameraTarget(s, clampX(width / 2 - worldX * s, s),
+        return CameraTarget(s, clampX(visibleCenterX - worldX * s, s),
             clampY(visibleCenterY - worldY * s, s))
     }
-    fun defaultView(): CameraTarget = fitTo(contentBounds)
-    fun snapshot() = CameraSnapshot((width / 2 - offsetX) / scale,
+    fun defaultView(): CameraTarget = fitTo(overviewBounds)
+    fun snapshot() = CameraSnapshot((visibleCenterX - offsetX) / scale,
         (visibleCenterY - offsetY) / scale, scale / fitScale)
     fun restore(snapshot: CameraSnapshot) {
         val s = (snapshot.relScale * fitScale).coerceIn(minScale, maxScale)
-        set(s, width / 2 - snapshot.centerWorldX * s, visibleCenterY - snapshot.centerWorldY * s)
+        set(s, visibleCenterX - snapshot.centerWorldX * s, visibleCenterY - snapshot.centerWorldY * s)
     }
 
     private fun clampX(x: Float, s: Float): Float = clampAxis(x, width, contentBounds.left, contentBounds.right, s)
