@@ -1,6 +1,7 @@
 # PLAN — HCMUS Room Map (Sơ đồ phòng học cơ sở Nguyễn Văn Cừ)
 
 > Đề: Giữa kỳ "Phát triển phần mềm cho thiết bị di động", đề tài **5: Sơ đồ phòng học trong khuôn viên trường đại học**.
+> **Hạn hoàn thành: tối thứ 7 28/11/2026.**
 > Thời gian: 1 tuần, làm cá nhân, dữ liệu giả lập (mock).
 
 ---
@@ -221,24 +222,39 @@ ox ∈ [m − W.w, V.w − m],  oy ∈ [m − W.h, V.h − m]
 
 ---
 
-## 5. Task list (7 ngày, mỗi ngày ≥ 1 commit có nghĩa)
+## 5. Task list — dồn lịch còn 4 ngày, **hạn chót tối thứ 7 28/11/2026** (trước Chủ nhật)
+
+| Ngày | Nội dung | Task | Rủi ro / ghi chú |
+|---|---|---|---|
+| **Thứ 4 25/11** (tối nay) | Nền tảng | T1, T2, T3 (đang chạy) | Commit 2–3 lần ngay tối nay |
+| **Thứ 5 26/11** | Canvas + tương tác (60% điểm kỹ thuật nằm ở đây) | T4, T5, T6, T7 | Ngày nặng nhất. Hit-test sau Pan/Zoom phải xong trong ngày |
+| **Thứ 6 27/11** | Tính năng | T8, T9, T10, T11 | Test xoay ngang sớm ngay khi Bottom Sheet chạy |
+| **Thứ 7 28/11** | Hoàn thiện + nộp | T12, T13, T14, T15 | Buổi sáng làm code, buổi chiều chạy AC và quay video, buổi tối viết README và nộp |
+
+Mỗi ngày ≥ 2 commit, tổng ≥ 10 commit rải đều 4 ngày (đề cần 5–7). Thứ tự ưu tiên khi trễ: **làm hết phần bắt buộc của đề trước**, cắt các mục *nice-to-have* sau theo thứ tự:
+1. Viền nhấp nháy khi định vị phòng (giữ lại camera animate).
+2. Cache lớp nền bằng `Picture`.
+3. Lịch sử 7 ngày (chỉ giữ timeline hôm nay).
+4. Layout ngang riêng `layout-land` (dùng chung layout, chỉ giảm peek của sheet).
+
+Chi tiết từng task (ngày theo lịch mới ở bảng trên):
 
 | Ngày | Task | Commit gợi ý | Done khi |
 |---|---|---|---|
-| **D1** | T1. Tạo project Android Studio (Empty Views Activity, Kotlin, KTS), bật ViewBinding, thêm Material + lifecycle-viewmodel-ktx, `.gitignore` chuẩn Android (bỏ `build/`, `.gradle/`, `local.properties`, `.idea/`), tạo package §3.3 | `chore: init Android Kotlin project with package structure` | `./gradlew assembleDebug` pass, app mở màn trống |
+| **Th4 25/11** | T1. Tạo project Android Studio (Empty Views Activity, Kotlin, KTS), bật ViewBinding, thêm Material + lifecycle-viewmodel-ktx, `.gitignore` chuẩn Android (bỏ `build/`, `.gradle/`, `local.properties`, `.idea/`), tạo package §3.3 | `chore: init Android Kotlin project with package structure` | `./gradlew assembleDebug` pass, app mở màn trống |
 | | T2. Model + `campus.json` (180 phòng) + `BookingGenerator` seed | `feat(data): campus mock data with 180 rooms and seeded bookings` | unit test đếm 180 phòng |
 | | T3. `StatusResolver`, `OccupancyCalculator` + unit test | `feat(domain): room status and occupancy per time slot` | test §7 U4–U6 pass |
-| **D2** | T4. `CampusGeometry` + `CampusPainter`: đường, tòa, tầng, ô phòng, nhãn, màu trạng thái, heat + badge x/y | `feat(canvas): draw campus with buildings, floors and rooms` | AC-01..03 |
+| **Th5 26/11** | T4. `CampusGeometry` + `CampusPainter`: đường, tòa, tầng, ô phòng, nhãn, màu trạng thái, heat + badge x/y | `feat(canvas): draw campus with buildings, floors and rooms` | AC-01..03 |
 | | T5. LOD theo zoom + legend | `feat(canvas): level-of-detail labels and legend` | AC-10 |
-| **D3** | T6. `CameraTransform`: pan, focal pinch, clamp, min/max + unit test | `feat(interaction): pan and focal pinch-zoom with bounds` | AC-04, 05, U1–U3 |
+| **Th5 26/11** | T6. `CameraTransform`: pan, focal pinch, clamp, min/max + unit test | `feat(interaction): pan and focal pinch-zoom with bounds` | AC-04, 05, U1–U3 |
 | | T7. `HitTester` + tap chọn/bỏ chọn + header tòa → Focus mode | `feat(interaction): accurate hit-testing and room selection` | AC-06..09, U7–U9 |
-| **D4** | T8. Top bar: chọn ngày + tiết, recompute status, prune selection | `feat(ui): date and period picker driving room status` | AC-23 |
+| **Th6 27/11** | T8. Top bar: chọn ngày + tiết, recompute status, prune selection | `feat(ui): date and period picker driving room status` | AC-23 |
 | | T9. Bộ lọc (tòa/loại/trạng thái) + tìm mã phòng + chip + empty state | `feat(ui): filters, search and empty-result message` | AC-11..14 |
-| **D5** | T10. Bottom Sheet 2 trạng thái + list chọn + xóa từng mục + định vị (animate camera) | `feat(ui): expandable bottom sheet synced with canvas` | AC-16..20 |
+| **Th6 27/11** | T10. Bottom Sheet 2 trạng thái + list chọn + xóa từng mục + định vị (animate camera) | `feat(ui): expandable bottom sheet synced with canvas` | AC-16..20 |
 | | T11. Room detail: timeline tiết + lịch sử, "Đặt phòng (mẫu)" | `feat: room schedule history and mock booking` | AC-24 |
-| **D6** | T12. Reset View animate, Focus mode thoát, xoay màn hình (layout ngang: sheet thành side panel hoặc sheet thấp) | `feat: animated reset view and orientation handling` | AC-15, 21, 22 |
+| **Th7 28/11** | T12. Reset View animate, Focus mode thoát, xoay màn hình (layout ngang: sheet thành side panel hoặc sheet thấp) | `feat: animated reset view and orientation handling` | AC-15, 21, 22 |
 | | T13. Tối ưu: bỏ allocation trong paint, culling, cache text, profile | `perf: reuse paints, cull offscreen buildings, cache labels` | AC-25..27 |
-| **D7** | T14. Chạy toàn bộ AC §6, sửa bug, edge case (§6.G) | `fix: edge cases from acceptance run` | tất cả AC pass |
+| **Th7 28/11** | T14. Chạy toàn bộ AC §6, sửa bug, edge case (§6.G) | `fix: edge cases from acceptance run` | tất cả AC pass |
 | | T15. README (đủ 10 mục đề yêu cầu) + Nhật ký AI + quay video 3–4 phút | `docs: README with formulas, architecture and AI log` | checklist §8 xong |
 
 > Commit rải đều qua các ngày (đề cấm dồn 1–2 commit cuối). Ghi nhật ký AI **ngay trong lúc làm** (mỗi task: prompt chính, code AI sinh, lỗi gặp, cách sửa) để khỏi phải nhớ lại vào ngày cuối.
@@ -325,5 +341,5 @@ README đủ 10 mục: mô tả đề tài · hướng dẫn chạy · kiến tr
 
 ## 9. Rủi ro & câu hỏi mở
 - **Vị trí/số tầng các tòa**: hiện đang ước lượng, cần bạn xác nhận từ thực tế (chỉ sửa JSON).
-- Focus mode thay cho màn hình riêng (D3): nếu giảng viên muốn có màn hình chi tiết tòa riêng thì thêm ở D6, dùng lại `CampusPainter` với geometry của 1 tòa.
-- Layout ngang: sheet có thể chuyển thành side panel bên phải. Test sớm ở D5, đừng để tới D7.
+- Focus mode thay cho màn hình riêng (D3): nếu giảng viên muốn có màn hình chi tiết tòa riêng thì chỉ thêm khi còn dư thời gian sau khi xong AC, dùng lại `CampusPainter` với geometry của 1 tòa.
+- Layout ngang: sheet có thể chuyển thành side panel bên phải. Test sớm ở thứ 6, đừng để tới thứ 7.
