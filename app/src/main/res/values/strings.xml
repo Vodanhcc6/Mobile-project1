@@ -15,7 +15,7 @@
     <string name="period_range">%1$d–%2$d</string>
     <string name="room_info">%1$s · %2$s</string>
     <string name="room_booking_info">%1$s · %2$s (tiết %3$s)</string>
-    <string name="selection_pruned">Đã bỏ chọn các phòng không còn trống: %1$s</string>
+    <string name="selection_pruned">Đã bỏ chọn %1$d phòng không còn trống: %2$s</string>
     <string-array name="legend_labels">
         <item>@string/status_free</item>
         <item>@string/status_booked</item>
@@ -32,4 +32,48 @@
         <item>Thư viện</item>
         <item>Hội trường</item>
     </string-array>
+    <string name="current_slot">Hiện tại</string>
+    <string name="tomorrow_date">Ngày mai %1$s</string>
+    <string name="weekday_date">Th %1$d %2$s</string>
+    <string name="sunday_date">CN %1$s</string>
+    <string name="choose_date">Chọn ngày</string>
+    <string name="choose_periods">Chọn tiết</string>
+    <string name="apply">Áp dụng</string>
+    <string name="cancel">Hủy</string>
+    <string name="period_times">Tiết %1$d–%2$d (%3$s–%4$s)</string>
+    <string name="search_code">Tìm mã phòng</string>
+    <string name="filter_building">Tòa</string>
+    <string name="filter_type">Loại phòng</string>
+    <string name="filter_status">Trạng thái</string>
+    <string name="building_filter_summary">Tòa: %1$s</string>
+    <string name="type_filter_summary">Loại: %1$s</string>
+    <string name="status_filter_summary">Trạng thái: %1$s</string>
+    <string name="clear_criterion">Xóa %1$s</string>
+    <string name="clear_filters">Xóa lọc</string>
+    <string name="no_matches">Không có phòng phù hợp với bộ lọc</string>
+    <string name="book_mock">Đặt phòng (mẫu)</string>
+    <string name="booking_past">Không thể đặt phòng trong khung giờ đã qua</string>
+    <string name="booking_completed">Đã đặt %1$d phòng: %2$s · Tiết %3$d–%4$d</string>
+    <string name="toggle_sheet">Mở rộng hoặc thu gọn danh sách phòng</string>
+    <string name="selected_rooms">Phòng đã chọn</string>
+    <string name="hidden_by_filter">ẩn bởi bộ lọc</string>
+    <string name="remove_room">Bỏ chọn %1$s</string>
+    <string name="remove_symbol">✕</string>
+    <string name="campus_scope">Toàn trường</string>
+    <string name="occupancy_summary">%1$s: %2$d/%3$d phòng đang dùng</string>
+    <string name="room_summary">%1$s · %2$s, tầng %3$d · %4$s · %5$d chỗ · %6$s</string>
+    <string name="multi_summary">%1$d phòng đã chọn · tổng sức chứa %2$d</string>
+    <string name="type_lecture">Lý thuyết</string>
+    <string name="type_computer">Phòng máy</string>
+    <string name="type_lab">Lab</string>
+    <string name="type_library">Thư viện</string>
+    <string name="type_hall">Hội trường</string>
+    <string name="detail_title">%1$s · Lịch ngày %2$s</string>
+    <string name="recent_history">Lịch sử 7 ngày qua</string>
+    <string name="empty_history">Chưa có lịch sử</string>
+    <string name="history_row">%1$s · Tiết %2$d–%3$d · %4$s · %5$s</string>
+    <string name="owner_me">Bạn</string>
+    <string name="owner_other">Khác</string>
+    <string name="floor_summary">T%1$d · %2$d/%3$d trống</string>
+    <string name="timeline_description">%1$s · %2$s</string>
 </resources>

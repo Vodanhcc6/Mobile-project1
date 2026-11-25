@@ -43,6 +43,11 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     private val viewportStart = FloatArray(2)
     private val viewportEnd = FloatArray(2)
     private var animator: ValueAnimator? = null
+    private var flashAnimator: ValueAnimator? = null
+    private var flashingRoomId: String? = null
+    private var flashVisible = true
+    private var topInset = 0f
+    private var bottomInset = 0f
     private var multiTouch = false
     private var dragged = false
     private var tapDetected = false
@@ -115,6 +120,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     fun setCampus(value: CampusGeometry, snapshot: CameraSnapshot? = null) {
         geometry = value
         camera = CameraTransform(value.contentBounds)
+        camera?.setInsets(topInset, bottomInset)
         pendingSnapshot = snapshot
         world = RectF(0f, 0f, value.campus.worldWidth, value.campus.worldHeight)
         buildings = value.grids.map { grid ->
@@ -223,7 +229,8 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
                     paints.text.textSize = 5.5f
                     canvas.drawText(room.capacity, rect.centerX() + 4f, rect.bottom - 4f, paints.text)
                 }
-                if (room.selected) paints.drawSelection(canvas, rect, c.scale)
+                if ((room.selected || room.id == flashingRoomId) &&
+                    (room.id != flashingRoomId || flashVisible)) paints.drawSelection(canvas, rect, c.scale)
                 if (room.filtered) canvas.restore()
             }
             if (b.dimmed) canvas.drawRect(r, paints.dim)
@@ -235,6 +242,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         tapDetected = false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             animator?.cancel()
+            cancelFlash()
             multiTouch = false; dragged = false
             downX = event.x; downY = event.y
             parent?.requestDisallowInterceptTouchEvent(true)
@@ -279,6 +287,40 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         animateTo(c.centerOn(room.centerX, room.centerY, targetScale))
     }
     fun resetView() { camera?.let { animateTo(it.defaultView()) } }
+    fun setInsets(top: Float, bottom: Float) {
+        if (topInset == top && bottomInset == bottom) return
+        topInset = top; bottomInset = bottom
+        val c = camera ?: return
+        animator?.cancel()
+        c.setInsets(top, bottom)
+        invalidate()
+    }
+    fun animateToFloor(buildingId: String, floor: Int) {
+        val g = geometry ?: return
+        camera?.let { animateTo(it.fitTo(g.floorRowRect(buildingId, floor), 24f * density)) }
+    }
+    fun flashRoom(id: String) {
+        cancelFlash()
+        flashingRoomId = id
+        flashAnimator = ValueAnimator.ofInt(0, 3).apply {
+            duration = 600
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                flashVisible = ((it.animatedFraction * 4).toInt() % 2) == 0
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    flashingRoomId = null; flashVisible = true; invalidate()
+                }
+            })
+            start()
+        }
+    }
+    private fun cancelFlash() {
+        flashAnimator?.cancel(); flashAnimator = null
+        flashingRoomId = null; flashVisible = true
+    }
     fun animateTo(target: CameraTarget) {
         val c = camera ?: return
         animator?.cancel()
@@ -300,6 +342,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     fun reportCamera() { camera?.let { if (it.width > 0) listener?.onCameraSettled(it.snapshot()) } }
     override fun onDetachedFromWindow() {
         animator?.cancel()
+        cancelFlash()
         reportCamera()
         super.onDetachedFromWindow()
     }
