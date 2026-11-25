@@ -13,8 +13,12 @@ class CameraTransform(val contentBounds: WorldRect) {
     var offsetY = 0f; private set
     var width = 0f; private set
     var height = 0f; private set
+    private var topInset = 0f
+    private var bottomInset = 0f
+    private val visibleHeight: Float get() = max(1f, height - topInset - bottomInset)
+    private val visibleCenterY: Float get() = topInset + visibleHeight / 2
     val fitScale: Float get() = if (width > 0 && height > 0)
-        min(width / contentBounds.width, height / contentBounds.height) else 1f
+        min(width / contentBounds.width, visibleHeight / contentBounds.height) else 1f
     val minScale: Float get() = fitScale * 0.8f
     val maxScale: Float get() = max(6f, fitScale)
     val margin: Float get() = min(width, height) * 0.25f
@@ -38,6 +42,15 @@ class CameraTransform(val contentBounds: WorldRect) {
 
     fun panBy(dx: Float, dy: Float): Boolean = set(scale, offsetX + dx, offsetY + dy)
 
+    /** Preserve the visible world center and relative zoom when overlays change size. */
+    fun setInsets(top: Float, bottom: Float) {
+        require(top.isFinite() && bottom.isFinite() && top >= 0 && bottom >= 0)
+        if (top == topInset && bottom == bottomInset) return
+        val previous = if (width > 0 && height > 0) snapshot() else null
+        topInset = top; bottomInset = bottom
+        if (previous != null) restore(previous)
+    }
+
     fun zoomBy(factor: Float, fx: Float, fy: Float): Boolean {
         if (!factor.isFinite() || factor <= 0f) return false
         val next = (scale * factor).coerceIn(minScale, maxScale)
@@ -58,7 +71,7 @@ class CameraTransform(val contentBounds: WorldRect) {
     fun fitTo(rect: WorldRect, paddingPx: Float = 0f): CameraTarget {
         require(rect.width > 0 && rect.height > 0 && paddingPx >= 0)
         val s = min(max(1f, width - 2 * paddingPx) / rect.width,
-            max(1f, height - 2 * paddingPx) / rect.height).coerceIn(minScale, maxScale)
+            max(1f, visibleHeight - 2 * paddingPx) / rect.height).coerceIn(minScale, maxScale)
         return centerOn(rect.centerX, rect.centerY, s)
     }
 
@@ -67,14 +80,14 @@ class CameraTransform(val contentBounds: WorldRect) {
         require(worldX.isFinite() && worldY.isFinite() && scale.isFinite())
         val s = scale.coerceIn(minScale, maxScale)
         return CameraTarget(s, clampX(width / 2 - worldX * s, s),
-            clampY(height / 2 - worldY * s, s))
+            clampY(visibleCenterY - worldY * s, s))
     }
     fun defaultView(): CameraTarget = fitTo(contentBounds)
     fun snapshot() = CameraSnapshot((width / 2 - offsetX) / scale,
-        (height / 2 - offsetY) / scale, scale / fitScale)
+        (visibleCenterY - offsetY) / scale, scale / fitScale)
     fun restore(snapshot: CameraSnapshot) {
         val s = (snapshot.relScale * fitScale).coerceIn(minScale, maxScale)
-        set(s, width / 2 - snapshot.centerWorldX * s, height / 2 - snapshot.centerWorldY * s)
+        set(s, width / 2 - snapshot.centerWorldX * s, visibleCenterY - snapshot.centerWorldY * s)
     }
 
     private fun clampX(x: Float, s: Float): Float = clampAxis(x, width, contentBounds.left, contentBounds.right, s)

@@ -52,6 +52,6 @@
     { "kind": "GATE", "rect": [0, 1080, 1800, 1140], "label": "Cổng chính – Đường Nguyễn Văn Cừ" },
     { "kind": "YARD", "rect": [1400, 120, 1760, 460], "label": "Sân trường" },
     { "kind": "PARKING", "rect": [1400, 960, 1760, 1060], "label": "Bãi xe" },
-    { "kind": "CANTEEN", "rect": [1360, 580, 1560, 660], "label": "Căng tin" }
+    { "kind": "CANTEEN", "rect": [1400, 830, 1600, 920], "label": "Căng tin" }
   ]
 }

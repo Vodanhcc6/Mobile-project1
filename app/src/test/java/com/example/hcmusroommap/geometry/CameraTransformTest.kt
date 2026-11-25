@@ -9,6 +9,43 @@ class CameraTransformTest {
     private val bounds = WorldRect(-40f, 60f, 1840f, 1180f)
     private fun camera() = CameraTransform(bounds).apply { setViewport(1080f, 2200f) }
 
+    @Test fun insetsCenterDefaultAndRoomTargetsInVisibleBand() {
+        for ((width, height) in listOf(1080f to 2200f, 2200f to 1080f)) {
+            val c = CameraTransform(bounds)
+            c.setInsets(240f, 360f)
+            c.setViewport(width, height)
+            c.apply(c.defaultView())
+            val center = c.worldToScreen(bounds.centerX, bounds.centerY)
+            assertEquals(width / 2, center.x, 0.001f)
+            assertEquals((240f + height - 360f) / 2, center.y, 0.001f)
+            assertTrue(c.worldToScreen(bounds.left, bounds.top).y >= 240f - 0.01f)
+            assertTrue(c.worldToScreen(bounds.right, bounds.bottom).y <= height - 360f + 0.01f)
+            assertEquals(min(width / bounds.width, (height - 600f) / bounds.height), c.fitScale, 0.001f)
+            val target = c.centerOn(500f, 500f, 3f)
+            c.apply(target)
+            assertEquals((240f + height - 360f) / 2, c.worldToScreen(500f, 500f).y, 0.001f)
+        }
+    }
+
+    @Test fun insetChangesAndRotationPreserveVisibleWorldCenterAndRelativeZoom() {
+        val c = camera()
+        c.setInsets(240f, 360f)
+        c.apply(c.centerOn(700f, 600f, c.fitScale * 3))
+        val saved = c.snapshot()
+        c.setViewport(2200f, 1080f)
+        c.setInsets(200f, 300f)
+        assertEquals(saved.centerWorldX, c.snapshot().centerWorldX, 0.001f)
+        assertEquals(saved.centerWorldY, c.snapshot().centerWorldY, 0.001f)
+        assertEquals(saved.relScale, c.snapshot().relScale, 0.001f)
+        val restored = CameraTransform(bounds).apply {
+            setViewport(2200f, 1080f); setInsets(200f, 300f); restore(saved)
+        }
+        assertEquals(c.snapshot(), restored.snapshot())
+        c.panBy(-1e6f, -1e6f)
+        // Insets change fitting, never the full-viewport pan bounds.
+        assertEquals(c.margin, bounds.bottom * c.scale + c.offsetY, 0.001f)
+    }
+
     @Test fun roundTripsWithReusableOutputsAtSeveralTransforms() {
         val c = camera()
         val out = FloatArray(2)

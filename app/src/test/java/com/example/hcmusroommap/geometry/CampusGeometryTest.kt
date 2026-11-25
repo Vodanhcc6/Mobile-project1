@@ -8,6 +8,15 @@ class CampusGeometryTest {
     private val campus = realCampus()
     private val geometry = CampusGeometry(campus)
 
+    @Test fun decorationsClearBuildingsIncludingOverviewLabelZones() {
+        for (building in campus.buildings) {
+            val rect = geometry.buildingRect(building.id)
+            val labeled = WorldRect(rect.left, rect.top - 36f, rect.right, rect.bottom)
+            for (decoration in campus.decorations)
+                assertFalse("${decoration.kind} overlaps ${building.id} or its label", labeled.intersects(decoration.rect))
+        }
+    }
+
     @Test fun allRoomsFitBuildingsAndDoNotIntersect() {
         assertEquals(180, campus.allRooms.size)
         for (room in campus.allRooms) {
