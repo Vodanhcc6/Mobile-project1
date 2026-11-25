@@ -2,6 +2,8 @@
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -89,7 +91,8 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/emptyClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear_filters" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-    <LinearLayout android:id="@+id/bottomSheet" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="?attr/colorSurface" android:elevation="10dp" app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior" app:behavior_peekHeight="120dp" app:behavior_hideable="false">
+    <FrameLayout android:id="@+id/bottomSheet" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface" android:elevation="10dp" app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior" app:behavior_peekHeight="120dp" app:behavior_hideable="false" app:behavior_fitToContents="false" app:gestureInsetBottomIgnored="true" app:paddingBottomSystemWindowInsets="false" app:paddingTopSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false">
+        <LinearLayout android:id="@+id/sheetContent" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
         <LinearLayout android:id="@+id/sheetHeader" android:layout_width="match_parent" android:layout_height="120dp" android:orientation="vertical" android:paddingHorizontal="16dp" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:contentDescription="@string/toggle_sheet">
             <View android:layout_width="32dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:background="@color/map_border" />
             <TextView android:id="@+id/sheetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:paddingTop="4dp" />
@@ -109,5 +112,6 @@
                 <LinearLayout android:id="@+id/floorRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
-    </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

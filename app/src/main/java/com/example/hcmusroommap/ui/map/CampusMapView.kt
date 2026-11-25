@@ -24,6 +24,7 @@ import com.example.hcmusroommap.state.MapState
 /** A single rendering surface; gesture frames never leave this View as application state. */
 class CampusMapView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     interface Listener {
+        fun onMapTouch()
         fun onRoomTap(id: String)
         fun onBuildingHeaderTap(id: String)
         fun onEmptyTap()
@@ -66,6 +67,8 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         var status = RoomStatus.FREE
         var selected = false
         var filtered = false
+        var codeTextSize = 10f
+        var capacityTextSize = 5.5f
     }
     private class BuildingDrawing(val id: String, val name: String, val rect: RectF,
         val header: RectF, val floorRects: Array<RectF>, val floors: Array<String>, val rooms: Array<RoomDrawing>) {
@@ -133,7 +136,16 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
                 }.toTypedArray())
         }.toTypedArray()
         paints.headerText.textSize = 11f * density
-        for (b in buildings) b.nameWidthPx = paints.headerText.measureText(b.name)
+        for (b in buildings) {
+            b.nameWidthPx = paints.headerText.measureText(b.name)
+            for (room in b.rooms) {
+                // Cache sizes in world units: text scales with each cell, including at the first LOD.
+                paints.text.textSize = 10f
+                room.codeTextSize = 10f * minOf(1f, (room.rect.width() - 6f) / paints.text.measureText(room.code))
+                paints.text.textSize = 5.5f
+                room.capacityTextSize = 5.5f * minOf(1f, (room.rect.width() - 17f) / paints.text.measureText(room.capacity))
+            }
+        }
         decorations = value.campus.decorations.map {
             DecorationDrawing(it.rect.toRectF(), it.label.orEmpty(), it.kind.ordinal)
         }.toTypedArray()
@@ -192,7 +204,6 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
             canvas.drawRect(decoration.rect, paints.decorations[decoration.kind])
             canvas.drawText(decoration.label, decoration.rect.centerX(), decoration.rect.centerY() + 4f, paints.text)
         }
-        val cellPixels = LayoutSpec.CELL_WIDTH * c.scale
         paints.headerText.textSize = 11f * density / c.scale
         paints.badgeText.textSize = 10f * density / c.scale
         for (b in buildings) {
@@ -216,18 +227,19 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
             }
             for (room in b.rooms) {
                 val rect = room.rect
+                val cellPixels = rect.width() * c.scale
                 val strokeMargin = 3f * density / c.scale
                 if (room.filtered) canvas.saveLayerAlpha(rect.left - strokeMargin, rect.top - strokeMargin,
                     rect.right + strokeMargin, rect.bottom + strokeMargin, 51)
                 paints.drawCell(canvas, rect, room.status, room.type)
-                if (cellPixels >= 44f * density) {
-                    paints.text.textSize = 8f
+                if (cellPixels >= 26f * density) {
+                    paints.text.textSize = room.codeTextSize
                     canvas.drawText(room.code, rect.centerX(), rect.top + 13f, paints.text)
                 }
-                if (cellPixels > 110f * density) {
+                if (cellPixels >= 60f * density) {
                     paints.drawType(canvas, room.type, rect.left + 7f, rect.bottom - 7f)
-                    paints.text.textSize = 5.5f
-                    canvas.drawText(room.capacity, rect.centerX() + 4f, rect.bottom - 4f, paints.text)
+                    paints.text.textSize = room.capacityTextSize
+                    canvas.drawText(room.capacity, rect.centerX() + 5.5f, rect.bottom - 4f, paints.text)
                 }
                 if ((room.selected || room.id == flashingRoomId) &&
                     (room.id != flashingRoomId || flashVisible)) paints.drawSelection(canvas, rect, c.scale)
@@ -241,6 +253,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     override fun onTouchEvent(event: MotionEvent): Boolean {
         tapDetected = false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            listener?.onMapTouch()
             animator?.cancel()
             cancelFlash()
             multiTouch = false; dragged = false

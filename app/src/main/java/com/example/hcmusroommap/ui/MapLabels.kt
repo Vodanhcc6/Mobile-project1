@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 
 class MapLabels(private val context: Context) : SheetSummary.Strings {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
-    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+    private val periodLabels = PeriodLabels(context.getString(R.string.period_label), context.getString(R.string.period_times))
     fun status(status: RoomStatus): String = context.getString(when (status) {
         RoomStatus.FREE -> R.string.status_free
         RoomStatus.BOOKED -> R.string.status_booked
@@ -23,8 +23,8 @@ class MapLabels(private val context: Context) : SheetSummary.Strings {
         RoomType.LIBRARY -> R.string.type_library
         RoomType.HALL -> R.string.type_hall
     })
-    fun periods(start: Int, end: Int): String = context.getString(R.string.period_times, start, end,
-        Periods.table[start - 1].start.format(timeFormat), Periods.table[end - 1].end.format(timeFormat))
+    fun periodLabel(start: Int, end: Int): String = periodLabels.label(start, end)
+    fun periods(start: Int, end: Int): String = periodLabels.withTimes(start, end)
     fun slot(slot: TimeSlot, today: LocalDate): String {
         val date = slot.date.format(dateFormat)
         val day = when (slot.date) {
@@ -33,10 +33,7 @@ class MapLabels(private val context: Context) : SheetSummary.Strings {
             else -> if (slot.date.dayOfWeek.value == 7) context.getString(R.string.sunday_date, date)
                 else context.getString(R.string.weekday_date, slot.date.dayOfWeek.value + 1, date)
         }
-        return context.getString(R.string.slot_label, day,
-            context.getString(R.string.period_range, slot.startPeriod, slot.endPeriod),
-            Periods.table[slot.startPeriod - 1].start.format(timeFormat),
-            Periods.table[slot.endPeriod - 1].end.format(timeFormat))
+        return context.getString(R.string.slot_label, day, periods(slot.startPeriod, slot.endPeriod))
     }
     override fun occupancy(scope: String?, used: Int, total: Int) = context.getString(
         R.string.occupancy_summary, scope ?: context.getString(R.string.campus_scope), used, total)
