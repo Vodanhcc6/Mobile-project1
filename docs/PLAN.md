@@ -46,20 +46,26 @@
 
 Mã phòng **có thật** ở cơ sở 1 (NVC), lấy từ TKB khoa CNTT HK2/2025–2026: `B44, C35, C36, C23A (phòng máy), E302, E401, E404, F303, I61, I62 (phòng máy)`. Suy ra quy ước **`<Tòa><Tầng><Số phòng>`**: E401 là tòa E, tầng 4, phòng 01. C35 là tòa C, tầng 3, phòng 5.
 
-| Khối | Tầng × phòng/tầng | Số đối tượng | Ghi chú loại phòng |
-|---|---|---|---|
-| Tòa B | 5 × 6 | 30 | Lý thuyết (B11…B56) |
-| Tòa C | 4 × 6 | 24 | Lý thuyết + phòng máy (C23A) |
-| Tòa E | 5 × 8 | 40 | Lý thuyết (E101…E508) |
-| Tòa F | 4 × 6 | 24 | Lý thuyết + Lab |
-| Tòa I | 8 × 6 | 48 | Tầng 6 là phòng máy (I61, I62…), các tầng khác lý thuyết/Lab |
-| Thư viện | 3 × 4 | 12 | Phòng đọc / phòng học nhóm |
-| Hội trường | 1 × 2 | 2 | Hội trường lớn (ô rộng gấp 3) |
-| **Tổng** | | **180** | nằm trong 150–250 ✅ |
+| Khối | Hướng vẽ | Tầng × phòng/tầng | Số đối tượng | Ghi chú |
+|---|---|---|---|---|
+| Giảng đường 2 (GD2) | ngang | 2 × 3 | 6 | Giảng đường lớn |
+| Tòa H | ngang | 2 × 3 | 6 | Lý thuyết |
+| Tòa F | ngang | 3 × 14 | 42 | Lý thuyết, tầng 3 Lab (F303) |
+| Tòa C | dọc | 4 × 6 | 24 | Lý thuyết + phòng máy C23A, C35, C36 |
+| Khu tự học (KTH) | dọc | 2 × 6 | 12 | Phòng tự học nhóm |
+| Tòa B | dọc | 5 × 6 | 30 | Lý thuyết (B44) |
+| Tòa A | dọc | 4 × 6 | 24 | Lý thuyết |
+| Tòa E | dọc | 5 × 6 | 30 | Lý thuyết (E302, E401, E404) |
+| Tòa I | ngang | 10 × 4 | 40 | Tầng 1 Hội trường I, tầng 6 phòng máy (I61, I62), tầng 7 Lab, tầng 9–10 Thư viện |
+| Giảng đường 1 (GD1) | ngang | 2 × 3 | 6 | Giảng đường lớn |
+| Trung tâm tin học (TTTH) | ngang | 2 × 3 | 6 | Phòng máy |
+| **Tổng** | | | **226** | nằm trong 150–250 ✅ |
 
-Đối tượng trang trí (không tính vào số phòng, không hit-test): cổng chính đường Nguyễn Văn Cừ, đường nội bộ, sân, bãi xe, căng tin.
+Bố cục theo **sơ đồ chính thức cơ sở 1** (người dùng cung cấp): F chạy dọc phía sau; dưới F từ trái qua phải là căng tin, C, khu tự học, B, sân cờ, A, E; góc trái trên GD2 và H; phía dưới là Tòa I bên trái, hàng cây hai bên lối từ cổng chính, GD1, Văn phòng thông tin, Trung tâm tin học bên phải; đường nội bộ vòng bên trái và cắt ngang khuôn viên. Các dãy C, B, A, E, khu tự học vẽ **dọc** (tầng là cột, phòng xếp theo hàng) để giống hình dạng thật.
 
-> ⚠️ **Vị trí tương đối các tòa và số tầng chỉ là ước lượng.** Bạn học ở đây nên đối chiếu Google Maps/thực tế rồi sửa `campus.json` (chỉ cần chỉnh tọa độ, không đụng code). Vì đề cho dùng mock data nên sai lệch nhỏ không bị trừ điểm.
+Đối tượng trang trí (không tính vào số phòng, không hit-test): đường nội bộ, căng tin, sân cờ, hai hàng cây, Văn phòng thông tin, bãi giữ xe, cổng chính đường Nguyễn Văn Cừ.
+
+> ⚠️ **Vị trí các tòa theo sơ đồ thật; số tầng và số phòng mỗi tầng là ước lượng** (trừ tòa I có tầng 9–10 là thư viện). Nếu biết số tầng thật, chỉ cần sửa `campus.json`.
 
 ### 2.2 Trạng thái phòng (≥ 3, phân biệt bằng nhiều kênh, không chỉ màu)
 
