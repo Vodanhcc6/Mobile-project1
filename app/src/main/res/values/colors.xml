@@ -15,6 +15,10 @@
     <color name="map_yard">#D6E6CC</color>
     <color name="map_parking">#D7DBE3</color>
     <color name="map_canteen">#EBDDC8</color>
+    <color name="map_trees">#659A68</color>
+    <color name="map_office">#D6D2CB</color>
+    <color name="map_study_area">#D8EFED</color>
+    <color name="map_study_border">#85B5B3</color>
     <color name="map_gate">#B8C9CC</color>
     <color name="map_text">#20342D</color>
     <color name="map_border">#708078</color>

@@ -11,7 +11,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.hcmusroommap.R
 import com.google.android.material.button.MaterialButton
 
-data class SelectedRoomRow(val id: String, val code: String, val description: String, val hidden: Boolean)
+data class SelectedRoomRow(val id: String, val code: String, val description: String, val hidden: Boolean,
+    val title: String = code)
 
 class SelectedRoomAdapter(private val locate: (String) -> Unit, private val remove: (String) -> Unit) :
     ListAdapter<SelectedRoomRow, SelectedRoomAdapter.Holder>(object : DiffUtil.ItemCallback<SelectedRoomRow>() {
@@ -42,7 +43,10 @@ class SelectedRoomAdapter(private val locate: (String) -> Unit, private val remo
         val item = getItem(position)
         holder.description.text = item.description
         holder.hidden.isVisible = item.hidden
-        holder.remove.contentDescription = holder.row.context.getString(R.string.remove_room, item.code)
+        val context = holder.row.context
+        holder.row.contentDescription = if (item.hidden) context.getString(R.string.room_info,
+            item.description, context.getString(R.string.hidden_by_filter)) else item.description
+        holder.remove.contentDescription = context.getString(R.string.remove_room, item.title)
         holder.row.setOnClickListener { locate(item.id) }
         holder.remove.setOnClickListener { remove(item.id) }
     }

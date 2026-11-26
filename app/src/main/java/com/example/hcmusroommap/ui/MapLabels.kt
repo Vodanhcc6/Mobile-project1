@@ -10,6 +10,8 @@ import java.time.format.DateTimeFormatter
 class MapLabels(private val context: Context) : SheetSummary.Strings {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
     private val periodLabels = PeriodLabels(context.getString(R.string.period_label), context.getString(R.string.period_times))
+    private val roomLabels = RoomLabels(context.getString(R.string.named_room_code), context.getString(R.string.room_summary))
+    fun roomTitle(room: Room): String = roomLabels.title(room)
     fun status(status: RoomStatus): String = context.getString(when (status) {
         RoomStatus.FREE -> R.string.status_free
         RoomStatus.BOOKED -> R.string.status_booked
@@ -37,7 +39,7 @@ class MapLabels(private val context: Context) : SheetSummary.Strings {
     }
     override fun occupancy(scope: String?, used: Int, total: Int) = context.getString(
         R.string.occupancy_summary, scope ?: context.getString(R.string.campus_scope), used, total)
-    override fun room(room: Room, buildingName: String, status: RoomStatus) = context.getString(
-        R.string.room_summary, room.code, buildingName, room.floor, type(room.type), room.capacity, status(status))
+    override fun room(room: Room, buildingName: String, status: RoomStatus) =
+        roomLabels.summary(room, buildingName, type(room.type), status(status))
     override fun multiple(count: Int, capacity: Int) = context.getString(R.string.multi_summary, count, capacity)
 }

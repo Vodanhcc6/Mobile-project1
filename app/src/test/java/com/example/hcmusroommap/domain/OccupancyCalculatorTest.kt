@@ -43,13 +43,13 @@ class OccupancyCalculatorTest {
         assertEquals(Occupancy(0, 0, OccupancyLevel.LOW), OccupancyCalculator.forBuilding(building(emptyList()), emptyMap()))
     }
 
-    @Test fun realCampusHas180RoomsAndValidBuildingTotals() {
+    @Test fun realCampusHas218RoomsAndValidBuildingTotals() {
         val campus = realCampus()
         val slot = TimeSlot(testDate, 1, 3)
         val bookings = BookingGenerator().generate(campus, testDate, 1)
         val statuses = StatusResolver.statusMap(campus, slot, bookings)
         val total = OccupancyCalculator.forCampus(campus, statuses)
-        assertEquals(180, total.total)
+        assertEquals(218, total.total)
         assertTrue(total.used in 0..total.total)
         val buildings = campus.buildings.map { OccupancyCalculator.forBuilding(it, statuses) }
         buildings.forEach { assertTrue(it.used in 0..it.total) }

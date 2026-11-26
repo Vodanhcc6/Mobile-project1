@@ -38,6 +38,8 @@ class LegendSwatchView private constructor(
                 canvas.restore()
             }
             kind < 10 -> canvas.drawRect(rect, paints.heat[kind - 6])
+            kind == 14 -> paints.drawStairs(canvas, rect.centerX(), rect.centerY())
+            kind == 15 -> paints.drawTrees(canvas, rect)
             else -> {
                 val type = when (kind) {
                     10 -> RoomType.COMPUTER_LAB

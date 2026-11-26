@@ -21,6 +21,7 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import org.json.JSONObject
 
 class MapViewModelTest {
     private fun clock(utc: String) = Clock.fixed(Instant.parse(utc), ZoneId.of("Asia/Ho_Chi_Minh"))
@@ -120,8 +121,52 @@ class MapViewModelTest {
     @Test fun defaultSlotUsesInjectedClockAndTomorrowAfterSchool() {
         val current = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
         assertEquals(TimeSlot(testDate, 8, 8), current.state.value.slot)
+        assertEquals(218, current.state.value.campusOccupancy.total)
+        assertEquals(9, current.state.value.occupancy.size)
         val evening = MapViewModel(repository(), clock("2026-11-25T11:00:00Z"), SavedStateHandle())
         assertEquals(TimeSlot(testDate.plusDays(1), 1, 1), evening.state.value.slot)
+    }
+
+    @Test fun sharedBuildingAndRoomIdKeepsSelectionFocusFiltersBookingsAndSavedStateSeparate() {
+        // Guaranteed availability for this identity test; the asset's real rates are tested separately.
+        val json = JSONObject(campusJson())
+        val buildings = json.getJSONArray("buildings")
+        for (i in 0 until buildings.length()) {
+            val building = buildings.getJSONObject(i)
+            if (building.optBoolean("singleRoom")) building.put("busyRate", 0.0)
+        }
+        fun freshRepository() = CampusRepository(json.toString(), BookingGenerator(), testDate)
+        val handle = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val first = MapViewModel(freshRepository(), time, handle)
+        first.focusBuilding("GD1")
+        assertTrue(first.state.value.selectedIds.isEmpty())
+        first.toggleRoom("GD1")
+        assertEquals(listOf("GD1"), first.state.value.selectedIds)
+        assertEquals("GD1", first.state.value.detailRoomId)
+        assertEquals("GD1", first.state.value.focusedBuildingId)
+        first.setFilter(FilterCriteria(buildingIds = setOf("GD1"), query = "GD1"))
+        assertEquals(setOf("GD1"), first.state.value.matchingIds)
+        first.setFilter(first.state.value.filter.copy(query = "Giảng đường 1"))
+        assertEquals(setOf("GD1"), first.state.value.matchingIds)
+        val copy = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+        val restored = MapViewModel(freshRepository(), time, copy)
+        assertEquals(first.state.value, restored.state.value)
+        restored.exitFocus()
+        assertEquals(listOf("GD1"), restored.state.value.selectedIds)
+        assertEquals("GD1", restored.state.value.detailRoomId)
+        restored.focusBuilding("GD2")
+        assertEquals(listOf("GD1"), restored.state.value.selectedIds)
+        restored.bookSelected()
+        assertEquals("GD2", restored.state.value.focusedBuildingId)
+        assertEquals("GD1", restored.state.value.detailRoomId)
+        assertEquals(RoomStatus.MINE, restored.state.value.statusMap["GD1"])
+        assertEquals(RoomStatus.FREE, restored.state.value.statusMap["GD2"])
+        assertEquals(1, restored.state.value.occupancy.getValue("GD1").used)
+        assertEquals(0, restored.state.value.occupancy.getValue("GD2").used)
+        assertTrue(restored.state.value.selectedIds.isEmpty())
+        val bookedCopy = SavedStateHandle(copy.keys().associateWith { copy.get<Any?>(it) })
+        assertEquals(restored.state.value, MapViewModel(freshRepository(), time, bookedCopy).state.value)
     }
 
     @Test fun selectionFocusSlotAndCameraSurviveNewViewModelWithSameHandle() {

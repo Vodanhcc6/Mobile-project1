@@ -3,7 +3,7 @@ package com.example.hcmusroommap.domain.model
 import com.example.hcmusroommap.geometry.WorldRect
 
 /** A non-room feature of the campus map. */
-enum class DecorationKind { ROAD, GATE, YARD, PARKING, CANTEEN }
+enum class DecorationKind { ROAD, GATE, YARD, PARKING, CANTEEN, TREES, OFFICE, STUDY_AREA }
 
 /** A labeled, non-interactive area in world coordinates. */
 data class Decoration(val kind: DecorationKind, val rect: WorldRect, val label: String?)

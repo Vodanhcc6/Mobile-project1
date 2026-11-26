@@ -16,13 +16,14 @@ data class FilterCriteria(
         buildingIds.isNotEmpty() || types.isNotEmpty() || statuses.isNotEmpty() || query.isNotBlank()
 }
 
-/** Matches rooms by building, type, status, and a trimmed case-insensitive code substring. */
+/** Matches rooms by building, type, status, and a trimmed case-insensitive code or name substring. */
 object RoomFilter {
     fun matches(room: Room, status: RoomStatus, criteria: FilterCriteria): Boolean =
         (criteria.buildingIds.isEmpty() || room.buildingId in criteria.buildingIds) &&
             (criteria.types.isEmpty() || room.type in criteria.types) &&
             (criteria.statuses.isEmpty() || status in criteria.statuses) &&
-            room.code.contains(criteria.query.trim(), ignoreCase = true)
+            (room.code.contains(criteria.query.trim(), ignoreCase = true) ||
+                room.name?.contains(criteria.query.trim(), ignoreCase = true) == true)
 
     /** Requires a status for every campus room, normally supplied by StatusResolver. */
     fun matchingIds(campus: Campus, statusMap: Map<String, RoomStatus>, criteria: FilterCriteria): Set<String> =

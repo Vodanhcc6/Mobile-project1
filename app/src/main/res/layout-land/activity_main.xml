@@ -18,20 +18,17 @@
         android:layout_marginHorizontal="8dp"
         app:cardCornerRadius="12dp"
         app:cardElevation="4dp">
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="8dp">
             <TextView
                 android:id="@+id/slotText"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="0.8"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
                 android:gravity="center_vertical"
                 android:singleLine="true"
                 android:ellipsize="end"
+                android:paddingVertical="4dp"
                 android:textSize="13sp" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/currentSlot"
@@ -44,7 +41,7 @@
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/searchLayout"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
-                android:layout_width="220dp"
+                android:layout_width="200dp"
                 android:layout_height="match_parent"
                 android:hint="@string/search_code"
                 app:endIconMode="clear_text">
@@ -58,26 +55,34 @@
                     android:maxLines="1"
                     android:saveEnabled="false" />
             </com.google.android.material.textfield.TextInputLayout>
-            <HorizontalScrollView
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1.2"
-                android:scrollbars="none">
-                <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical">
-                    <com.google.android.material.chip.Chip android:id="@+id/buildingFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_building" app:ensureMinTouchTargetSize="true" />
-                    <com.google.android.material.chip.Chip android:id="@+id/typeFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_type" app:ensureMinTouchTargetSize="true" />
-                    <com.google.android.material.chip.Chip android:id="@+id/statusFilter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter_status" app:ensureMinTouchTargetSize="true" />
-                    <com.google.android.material.chip.Chip android:id="@+id/clearFilters" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear_filters" android:visibility="gone" app:ensureMinTouchTargetSize="true" />
-                </LinearLayout>
-            </HorizontalScrollView>
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/legendToggle"
+                android:id="@+id/filterButton"
                 style="?attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/legend_title" />
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:padding="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                app:iconPadding="0dp"
+                app:iconGravity="textStart"
+                android:contentDescription="@string/filter_title"
+                app:icon="@drawable/ic_filter" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/legendToggle"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:padding="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                app:iconPadding="0dp"
+                app:iconGravity="textStart"
+                android:contentDescription="@string/legend_title"
+                app:icon="@drawable/ic_legend" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
     <com.google.android.material.chip.Chip

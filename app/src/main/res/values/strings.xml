@@ -5,6 +5,8 @@
     <string name="exit_focus">Thoát chế độ xem tòa</string>
     <string name="focus_back">← %1$s</string>
     <string name="floor_label">T%1$d</string>
+    <string name="stairs_label">Cầu thang</string>
+    <string name="named_floor_summary">%1$s · %2$s</string>
     <string name="room_capacity">%1$d chỗ</string>
     <string name="status_free">Trống</string>
     <string name="status_booked">Đã đặt</string>
@@ -31,6 +33,8 @@
         <item>Lab</item>
         <item>Thư viện</item>
         <item>Hội trường</item>
+        <item>@string/stairs_label</item>
+        <item>Hàng cây</item>
     </string-array>
     <string name="current_slot">Hiện tại</string>
     <string name="tomorrow_date">Ngày mai %1$s</string>
@@ -41,7 +45,7 @@
     <string name="apply">Áp dụng</string>
     <string name="cancel">Hủy</string>
     <string name="period_times">%1$s (%2$s–%3$s)</string>
-    <string name="search_code">Tìm mã phòng</string>
+    <string name="search_code">Tìm mã hoặc tên phòng</string>
     <string name="filter_building">Tòa</string>
     <string name="filter_type">Loại phòng</string>
     <string name="filter_status">Trạng thái</string>
@@ -49,7 +53,7 @@
     <string name="type_filter_summary">Loại: %1$s</string>
     <string name="status_filter_summary">Trạng thái: %1$s</string>
     <string name="clear_criterion">Xóa %1$s</string>
-    <string name="clear_filters">Xóa lọc</string>
+    <string name="clear_filters">Xóa bộ lọc</string>
     <string name="no_matches">Không có phòng phù hợp với bộ lọc</string>
     <string name="book_mock">Đặt phòng (mẫu)</string>
     <string name="booking_past">Không thể đặt phòng trong khung giờ đã qua</string>
@@ -62,6 +66,7 @@
     <string name="campus_scope">Toàn trường</string>
     <string name="occupancy_summary">%1$s: %2$d/%3$d phòng đang dùng</string>
     <string name="room_summary">%1$s · %2$s, tầng %3$d · %4$s · %5$d chỗ · %6$s</string>
+    <string name="named_room_code">%1$s · %2$s</string>
     <string name="multi_summary">%1$d phòng đã chọn · tổng sức chứa %2$d</string>
     <string name="type_lecture">Lý thuyết</string>
     <string name="type_computer">Phòng máy</string>
@@ -77,4 +82,7 @@
     <string name="floor_summary">T%1$d · %2$d/%3$d trống</string>
     <string name="timeline_description">%1$s · %2$s</string>
     <string name="panel_handle">☰</string>
+    <string name="filter_title">Bộ lọc</string>
+    <string name="filter_active_description">Bộ lọc, %1$d đang bật</string>
+    <string name="filter_count">%1$d</string>
 </resources>

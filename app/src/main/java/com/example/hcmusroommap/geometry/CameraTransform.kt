@@ -7,7 +7,11 @@ data class CameraTarget(val scale: Float, val offsetX: Float, val offsetY: Float
 data class CameraSnapshot(val centerWorldX: Float, val centerWorldY: Float, val relScale: Float)
 
 /** Offsets are screen pixels; content bounds need not start at the world origin. */
-class CameraTransform(val contentBounds: WorldRect, val overviewBounds: WorldRect = contentBounds) {
+class CameraTransform(
+    val contentBounds: WorldRect,
+    val overviewBounds: WorldRect = contentBounds,
+    val defaultPaddingPx: Float = 0f,
+) {
     var scale = 1f; private set
     var offsetX = 0f; private set
     var offsetY = 0f; private set
@@ -89,7 +93,7 @@ class CameraTransform(val contentBounds: WorldRect, val overviewBounds: WorldRec
         return CameraTarget(s, clampX(visibleCenterX - worldX * s, s),
             clampY(visibleCenterY - worldY * s, s))
     }
-    fun defaultView(): CameraTarget = fitTo(overviewBounds)
+    fun defaultView(): CameraTarget = fitTo(overviewBounds, paddingPx = defaultPaddingPx)
     fun snapshot() = CameraSnapshot((visibleCenterX - offsetX) / scale,
         (visibleCenterY - offsetY) / scale, scale / fitScale)
     fun restore(snapshot: CameraSnapshot) {

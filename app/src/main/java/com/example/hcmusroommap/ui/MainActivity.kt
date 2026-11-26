@@ -23,7 +23,6 @@ import com.example.hcmusroommap.data.BookingGenerator
 import com.example.hcmusroommap.data.CampusRepository
 import com.example.hcmusroommap.databinding.ActivityMainBinding
 import com.example.hcmusroommap.domain.model.BookingOwner
-import com.example.hcmusroommap.domain.model.RoomType
 import com.example.hcmusroommap.domain.model.TimeSlot
 import com.example.hcmusroommap.domain.FilterCriteria
 import com.example.hcmusroommap.domain.model.RoomStatus
@@ -40,13 +39,11 @@ import com.example.hcmusroommap.ui.map.CampusMapView
 import com.example.hcmusroommap.ui.map.MapPaints
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.chip.Chip
 import com.google.android.material.datepicker.CalendarConstraints
 import com.google.android.material.datepicker.CompositeDateValidator
 import com.google.android.material.datepicker.DateValidatorPointForward
 import com.google.android.material.datepicker.DateValidatorPointBackward
 import com.google.android.material.datepicker.MaterialDatePicker
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +62,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     private var sheet: BottomSheetBehavior<FrameLayout>? = null
     private lateinit var selectedAdapter: SelectedRoomAdapter
     private var searchJob: Job? = null
+    private var filterSheet: FilterSheet? = null
     private var syncingSearch = false
     private var previousState: MapState? = null
     private var navigationInset = 0
@@ -164,39 +162,26 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
             dismissSearch()
             true
         }
-        binding.buildingFilter.setOnClickListener {
-            val buildings = viewModel.repository.campus.buildings
-            multiChoice(R.string.filter_building, buildings.map { it.id }, buildings.map { it.name },
-                viewModel.state.value.filter.buildingIds) {
-                viewModel.setFilter(viewModel.state.value.filter.copy(buildingIds = it))
+        binding.filterButton.setOnClickListener {
+            dismissSearch()
+            if (filterSheet?.isShowing != true) {
+                filterSheet = FilterSheet(this, viewModel, labels) { clearFilters(keepSearch = true) }
+                filterSheet?.show()
             }
         }
-        binding.typeFilter.setOnClickListener {
-            multiChoice(R.string.filter_type, RoomType.entries, RoomType.entries.map(labels::type),
-                viewModel.state.value.filter.types) {
-                viewModel.setFilter(viewModel.state.value.filter.copy(types = it))
-            }
-        }
-        binding.statusFilter.setOnClickListener {
-            multiChoice(R.string.filter_status, RoomStatus.entries, RoomStatus.entries.map(labels::status),
-                viewModel.state.value.filter.statuses) {
-                viewModel.setFilter(viewModel.state.value.filter.copy(statuses = it))
-            }
-        }
-        binding.buildingFilter.setOnCloseIconClickListener { viewModel.setFilter(viewModel.state.value.filter.copy(buildingIds = emptySet())) }
-        binding.typeFilter.setOnCloseIconClickListener { viewModel.setFilter(viewModel.state.value.filter.copy(types = emptySet())) }
-        binding.statusFilter.setOnCloseIconClickListener { viewModel.setFilter(viewModel.state.value.filter.copy(statuses = emptySet())) }
-        binding.clearFilters.setOnClickListener { clearFilters() }
         binding.emptyClear.setOnClickListener { clearFilters() }
     }
 
-    private fun clearFilters() {
+    private fun clearFilters(keepSearch: Boolean = false) {
         dismissSearch()
         searchJob?.cancel()
-        syncingSearch = true
-        binding.searchField.setText("")
-        syncingSearch = false
-        viewModel.setFilter(FilterCriteria())
+        val query = if (keepSearch) binding.searchField.text.toString() else ""
+        if (!keepSearch) {
+            syncingSearch = true
+            binding.searchField.setText("")
+            syncingSearch = false
+        }
+        viewModel.setFilter(FilterCriteria(query = query))
     }
 
     private fun dismissSearch() {
@@ -205,15 +190,6 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
             binding.root.requestFocus()
         }
         WindowCompat.getInsetsController(window, binding.root).hide(WindowInsetsCompat.Type.ime())
-    }
-
-    private fun <T> multiChoice(title: Int, values: List<T>, names: List<String>, selected: Set<T>, apply: (Set<T>) -> Unit) {
-        val checked = BooleanArray(values.size) { values[it] in selected }
-        MaterialAlertDialogBuilder(this).setTitle(title)
-            .setMultiChoiceItems(names.toTypedArray(), checked) { _, index, isChecked -> checked[index] = isChecked }
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.apply) { _, _ -> apply(values.filterIndexed { index, _ -> checked[index] }.toSet()) }
-            .show()
     }
 
     private fun renderFilters(state: MapState) {
@@ -225,22 +201,11 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
             binding.searchField.setSelection(filter.query.length)
             syncingSearch = false
         }
-        fun chip(chip: Chip, title: Int, summary: Int, values: List<String>) {
-            chip.setOnCheckedChangeListener(null)
-            chip.isCheckable = true
-            chip.isChecked = values.isNotEmpty()
-            chip.isCloseIconVisible = values.isNotEmpty()
-            chip.text = if (values.isEmpty()) getString(title) else getString(summary, values.joinToString(", "))
-            chip.closeIconContentDescription = getString(R.string.clear_criterion, getString(title))
-            // A chip opens a dialog; only confirmed criteria determine its checked state.
-            chip.setOnCheckedChangeListener { button, _ ->
-                if (button.isChecked != values.isNotEmpty()) button.isChecked = values.isNotEmpty()
-            }
-        }
-        chip(binding.buildingFilter, R.string.filter_building, R.string.building_filter_summary, filter.buildingIds.toList())
-        chip(binding.typeFilter, R.string.filter_type, R.string.type_filter_summary, filter.types.map(labels::type))
-        chip(binding.statusFilter, R.string.filter_status, R.string.status_filter_summary, filter.statuses.map(labels::status))
-        binding.clearFilters.isVisible = filter.isActive
+        val count = activeFilterCount(filter)
+        binding.filterButton.text = if (count == 0) "" else getString(R.string.filter_count, count)
+        binding.filterButton.iconPadding = if (count == 0) 0 else (4 * resources.displayMetrics.density).toInt()
+        binding.filterButton.contentDescription = if (count == 0) getString(R.string.filter_title)
+            else getString(R.string.filter_active_description, count)
         binding.emptyCard.isVisible = state.matchingIds?.isEmpty() == true
         val previous = previousState
         if (previous != null && (previous.filter != filter || previous.matchingIds != state.matchingIds)) {
@@ -331,11 +296,11 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
             val room = campus.roomById(id)!!
             SelectedRoomRow(id, room.code, labels.room(room, campus.building(room.buildingId)!!.name,
-                state.statusMap.getValue(id)), state.matchingIds?.contains(id) == false)
+                state.statusMap.getValue(id)), state.matchingIds?.contains(id) == false, labels.roomTitle(room))
         })
         binding.detailSection.isVisible = state.detailRoomId != null
         state.detailRoomId?.let { id ->
-            binding.detailTitle.text = getString(R.string.detail_title, campus.roomById(id)!!.code, state.slot.date.format(dateFormat))
+            binding.detailTitle.text = getString(R.string.detail_title, labels.roomTitle(campus.roomById(id)!!), state.slot.date.format(dateFormat))
             binding.periodTimeline.bind(state.detailPeriods, state.slot)
             binding.historyRows.text = if (state.detailHistory.isEmpty()) getString(R.string.empty_history)
                 else state.detailHistory.joinToString("\n\n") {
@@ -351,6 +316,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
                     val rooms = building.rooms.filter { it.floor == floor }
                     val row = com.google.android.material.button.MaterialButton(this).apply {
                         text = getString(R.string.floor_summary, floor, rooms.count { state.statusMap[it.id] == RoomStatus.FREE }, rooms.size)
+                        building.floorNames[floor]?.let { text = getString(R.string.named_floor_summary, text, it) }
                         setOnClickListener { binding.campusMap.animateToFloor(id, floor) }
                     }
                     binding.floorRows.addView(row)
@@ -471,6 +437,12 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     override fun onEmptyTap() = Unit
     override fun onCameraSettled(snapshot: CameraSnapshot) = viewModel.saveCamera(snapshot)
     private fun exitFocus() { viewModel.exitFocus(); binding.campusMap.resetView() }
+    override fun onDestroy() {
+        filterSheet?.dismiss()
+        filterSheet = null
+        super.onDestroy()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         // Commit any text still waiting for the debounce before saving a rotation/process snapshot.
         searchJob?.cancel()

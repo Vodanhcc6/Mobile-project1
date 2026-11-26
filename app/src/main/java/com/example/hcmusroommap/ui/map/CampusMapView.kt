@@ -18,6 +18,8 @@ import com.example.hcmusroommap.BuildConfig
 import com.example.hcmusroommap.R
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.RoomType
+import com.example.hcmusroommap.domain.model.AisleKind
+import com.example.hcmusroommap.domain.model.DecorationKind
 import com.example.hcmusroommap.geometry.*
 import com.example.hcmusroommap.state.MapState
 
@@ -33,6 +35,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     var listener: Listener? = null
     private val paints = MapPaints(context)
     private val density = paints.density
+    private val stairsLabel = context.getString(R.string.stairs_label)
     private var geometry: CampusGeometry? = null
     private var camera: CameraTransform? = null
     private var state: MapState? = null
@@ -65,22 +68,27 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
     private val drawMessages = if (BuildConfig.DEBUG) Array(1024) { "draw counter modulo 1024: $it" } else emptyArray()
 
     private class RoomDrawing(val id: String, val code: String, val capacity: String,
-        val type: RoomType, val rect: RectF) {
+        val type: RoomType, val rect: RectF, val singleRoom: Boolean, val name: String) {
         var status = RoomStatus.FREE
         var selected = false
         var filtered = false
         var codeTextSize = 10f
         var capacityTextSize = 5.5f
+        var nameTextSize = 11f
     }
     private class BuildingDrawing(val id: String, val name: String, val rect: RectF,
-        val header: RectF, val floorRects: Array<RectF>, val floors: Array<String>, val rooms: Array<RoomDrawing>) {
+        val header: RectF, val floorRects: Array<RectF>, val floors: Array<String>, val rooms: Array<RoomDrawing>,
+        val vertical: Boolean, val stairSegments: Array<RectF>, val stairAisle: RectF?) {
         var badge = ""
         var heat = 0
         var dimmed = false
         var nameWidthPx = 0f
         var badgeWidthPx = 0f
     }
-    private class DecorationDrawing(val rect: RectF, val label: String, val kind: Int)
+    private class DecorationDrawing(val rect: RectF, val label: String, val kind: Int, val labelWidth: Float) {
+        val rotated = rect.height() > rect.width()
+        val labelX = if (kind == DecorationKind.GATE.ordinal) 470f else rect.centerX()
+    }
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
@@ -124,32 +132,41 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
 
     fun setCampus(value: CampusGeometry, snapshot: CameraSnapshot? = null) {
         geometry = value
-        camera = CameraTransform(value.contentBounds, value.overviewBounds)
+        camera = CameraTransform(value.contentBounds, value.overviewBounds, defaultPaddingPx = 4f * density)
         camera?.setInsets(leftInset, topInset, rightInset, bottomInset)
         pendingSnapshot = snapshot
         world = RectF(0f, 0f, value.campus.worldWidth, value.campus.worldHeight)
         buildings = value.grids.map { grid ->
             BuildingDrawing(grid.building.id, grid.building.name, grid.rect.toRectF(), grid.header.toRectF(),
                 grid.labels.map { it.toRectF() }.toTypedArray(),
-                Array(grid.building.floors) { context.getString(R.string.floor_label, grid.building.floors - it) },
+                Array(grid.labels.size) { context.getString(R.string.floor_label, grid.floorAt(it)) },
                 grid.roomIds.mapIndexed { index, id ->
                     val room = value.campus.roomById(id)!!
-                    RoomDrawing(id, room.code, context.getString(R.string.room_capacity, room.capacity), room.type, grid.cells[index].toRectF())
-                }.toTypedArray())
+                    RoomDrawing(id, room.code, context.getString(R.string.room_capacity, room.capacity), room.type,
+                        grid.cells[index].toRectF(), grid.building.singleRoom, room.name.orEmpty())
+                }.toTypedArray(), grid.vertical,
+                if (grid.building.aisle.kind == AisleKind.STAIRS) grid.aisles.map { it.toRectF() }.toTypedArray() else emptyArray(),
+                if (grid.building.aisle.kind == AisleKind.STAIRS) grid.aisleRect?.toRectF() else null)
         }.toTypedArray()
         paints.headerText.textSize = 11f * density
         for (b in buildings) {
             b.nameWidthPx = paints.headerText.measureText(b.name)
             for (room in b.rooms) {
                 // Cache sizes in world units: text scales with each cell, including at the first LOD.
-                paints.text.textSize = 10f
-                room.codeTextSize = 10f * minOf(1f, (room.rect.width() - 6f) / paints.text.measureText(room.code))
+                val codeSize = if (room.singleRoom) 18f else 10f
+                paints.text.textSize = codeSize
+                room.codeTextSize = codeSize * minOf(1f, (room.rect.width() - 6f) / paints.text.measureText(room.code))
+                if (room.singleRoom && room.name.isNotEmpty()) {
+                    paints.text.textSize = 11f
+                    room.nameTextSize = 11f * minOf(1f, (room.rect.width() - 12f) / paints.text.measureText(room.name))
+                }
                 paints.text.textSize = 5.5f
                 room.capacityTextSize = 5.5f * minOf(1f, (room.rect.width() - 17f) / paints.text.measureText(room.capacity))
             }
         }
+        paints.text.textSize = 9f
         decorations = value.campus.decorations.map {
-            DecorationDrawing(it.rect.toRectF(), it.label.orEmpty(), it.kind.ordinal)
+            DecorationDrawing(it.rect.toRectF(), it.label.orEmpty(), it.kind.ordinal, paints.text.measureText(it.label.orEmpty()))
         }.toTypedArray()
         if (width > 0 && height > 0) resizeCamera(width, height)
         val previous = state
@@ -201,10 +218,24 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         canvas.translate(c.offsetX, c.offsetY)
         canvas.scale(c.scale, c.scale)
         canvas.drawRect(world, paints.background)
-        paints.text.textSize = 9f * density / c.scale
         for (decoration in decorations) {
-            canvas.drawRect(decoration.rect, paints.decorations[decoration.kind])
-            canvas.drawText(decoration.label, decoration.rect.centerX(), decoration.rect.centerY() + 4f, paints.text)
+            if (decoration.kind == DecorationKind.TREES.ordinal) paints.drawTrees(canvas, decoration.rect)
+            else canvas.drawRect(decoration.rect, paints.decorations[decoration.kind])
+            val studyArea = decoration.kind == DecorationKind.STUDY_AREA.ordinal
+            if (studyArea) canvas.drawRect(decoration.rect, paints.studyBorder)
+            if (decoration.label.isNotEmpty()) {
+                val rotated = if (studyArea) decoration.labelWidth * density / c.scale > decoration.rect.width() - 12f
+                    else decoration.rotated
+                val length = if (rotated) decoration.rect.height() else decoration.rect.width()
+                val thickness = if (rotated) decoration.rect.width() else decoration.rect.height()
+                paints.text.textSize = 9f * minOf(density / c.scale,
+                    (length - 12f) / decoration.labelWidth, (thickness - 6f) / 9f)
+                canvas.save()
+                canvas.translate(decoration.labelX, decoration.rect.centerY())
+                if (rotated) canvas.rotate(if (studyArea) 90f else -90f)
+                canvas.drawText(decoration.label, 0f, paints.text.textSize * 0.35f, paints.text)
+                canvas.restore()
+            }
         }
         paints.headerText.textSize = 11f * density / c.scale
         paints.badgeText.textSize = 10f * density / c.scale
@@ -219,6 +250,9 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
             val inset = 3f * density / c.scale
             val roomForOneLine = (b.nameWidthPx + b.badgeWidthPx) / c.scale + inset * 3 < r.width()
             val baseline = b.header.bottom - inset
+            // Narrow vertical blocks still keep the complete building name inside their own header.
+            paints.headerText.textSize = 11f * density * minOf(1f / c.scale,
+                (r.width() - 2f * inset).coerceAtLeast(1f) / b.nameWidthPx)
             canvas.drawText(b.name, r.left + inset,
                 if (roomForOneLine) baseline else baseline - 12f * density / c.scale, paints.headerText)
             canvas.drawText(b.badge, r.right - inset, baseline, paints.badgeText)
@@ -227,18 +261,44 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
                 val label = b.floorRects[i]
                 canvas.drawText(b.floors[i], label.centerX(), label.centerY() + 3f, paints.text)
             }
+            val aisle = b.stairAisle
+            if (aisle != null) {
+                for (segment in b.stairSegments) {
+                    paints.drawStairs(canvas,
+                        if (b.vertical) segment.centerX() else segment.left + 9f,
+                        if (b.vertical) segment.top + 9f else segment.centerY(), b.vertical)
+                }
+                val aisleWidth = if (b.vertical) aisle.height() else aisle.width()
+                if (aisleWidth * c.scale >= 18f * density) {
+                    paints.text.textSize = 10f
+                    canvas.save()
+                    canvas.translate(if (b.vertical) aisle.centerX() else aisle.right - 9f,
+                        if (b.vertical) aisle.bottom - 9f else aisle.centerY())
+                    if (!b.vertical) canvas.rotate(90f)
+                    canvas.drawText(stairsLabel, 0f, 3f, paints.text)
+                    canvas.restore()
+                }
+            }
             for (room in b.rooms) {
                 val rect = room.rect
-                val cellPixels = rect.width() * c.scale
+                val cellPixels = minOf(rect.width(), rect.height()) * c.scale
                 val strokeMargin = 3f * density / c.scale
                 if (room.filtered) canvas.saveLayerAlpha(rect.left - strokeMargin, rect.top - strokeMargin,
                     rect.right + strokeMargin, rect.bottom + strokeMargin, 51)
                 paints.drawCell(canvas, rect, room.status, room.type)
-                if (cellPixels >= 26f * density) {
+                val showName = room.singleRoom && room.name.isNotEmpty() && cellPixels >= 42f * density
+                // Short-side equivalents of the original 26/60dp thresholds on a 40x28 cell.
+                if (cellPixels >= 18.2f * density) {
                     paints.text.textSize = room.codeTextSize
-                    canvas.drawText(room.code, rect.centerX(), rect.top + 13f, paints.text)
+                    val baseline = if (room.singleRoom) rect.centerY() +
+                        (if (showName) -5f else room.codeTextSize * 0.35f) else rect.top + 13f
+                    canvas.drawText(room.code, rect.centerX(), baseline, paints.text)
                 }
-                if (cellPixels >= 60f * density) {
+                if (showName) {
+                    paints.text.textSize = room.nameTextSize
+                    canvas.drawText(room.name, rect.centerX(), rect.centerY() + 12f, paints.text)
+                }
+                if (cellPixels >= 42f * density) {
                     paints.drawType(canvas, room.type, rect.left + 7f, rect.bottom - 7f)
                     paints.text.textSize = room.capacityTextSize
                     canvas.drawText(room.capacity, rect.centerX() + 5.5f, rect.bottom - 4f, paints.text)

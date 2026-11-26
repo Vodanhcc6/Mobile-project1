@@ -16,4 +16,5 @@ data class Room(
     val type: RoomType,
     val capacity: Int,
     val maintenance: Boolean,
+    val name: String? = null,
 )

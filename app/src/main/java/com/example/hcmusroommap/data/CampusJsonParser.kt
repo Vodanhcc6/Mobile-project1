@@ -1,12 +1,17 @@
 package com.example.hcmusroommap.data
 
 import com.example.hcmusroommap.domain.model.Building
+import com.example.hcmusroommap.domain.model.BuildingFootprint
+import com.example.hcmusroommap.domain.model.BuildingOrientation
+import com.example.hcmusroommap.domain.model.Aisle
+import com.example.hcmusroommap.domain.model.AisleKind
 import com.example.hcmusroommap.domain.model.Campus
 import com.example.hcmusroommap.domain.model.Decoration
 import com.example.hcmusroommap.domain.model.DecorationKind
 import com.example.hcmusroommap.domain.model.Room
 import com.example.hcmusroommap.domain.model.RoomType
 import com.example.hcmusroommap.geometry.Vec2
+import com.example.hcmusroommap.geometry.LayoutSpec
 import com.example.hcmusroommap.geometry.WorldRect
 import org.json.JSONArray
 import org.json.JSONException
@@ -53,12 +58,36 @@ class CampusJsonParser {
         val floors = item.getInt("floors")
         val roomsPerFloor = item.getInt("roomsPerFloor")
         require(floors > 0 && roomsPerFloor > 0) { "$id: floors and roomsPerFloor must be positive" }
+        val singleRoom = item.optBoolean("singleRoom", false)
+        val footprintJson = item.optJSONObject("footprint")
+        require(singleRoom || footprintJson == null) { "$id: footprint requires singleRoom" }
+        val footprint = if (singleRoom) {
+            require(floors == 1 && roomsPerFloor == 1) { "$id: singleRoom requires one floor and one room" }
+            requireNotNull(footprintJson) { "$id: singleRoom requires a footprint" }
+            val w = footprintJson.getDouble("width").toFloat()
+            val h = footprintJson.getDouble("height").toFloat()
+            require(w.isFinite() && h.isFinite() && w > 2 * LayoutSpec.PADDING &&
+                h > LayoutSpec.HEADER + 2 * LayoutSpec.PADDING) { "$id: footprint must leave a positive padded body" }
+            BuildingFootprint(w, h)
+        } else null
         val origin = item.getJSONArray("origin")
         require(origin.length() == 2) { "$id: origin must contain x and y" }
         val point = Vec2(origin.getDouble(0).toFloat(), origin.getDouble(1).toFloat())
         require(point.x.isFinite() && point.y.isFinite()) { "$id: origin must be finite" }
         val cellWidthFactor = item.optInt("cellWidthFactor", 1)
         require(cellWidthFactor > 0) { "$id: cellWidthFactor must be positive" }
+        val orientation = BuildingOrientation.valueOf(item.optString("orientation", "HORIZONTAL"))
+        val aisleJson = item.optJSONObject("aisle")
+        val aisle = if (aisleJson == null) Aisle() else Aisle(
+            AisleKind.valueOf(aisleJson.optString("kind", "CORRIDOR")),
+            aisleJson.optDouble("width", 16.0).toFloat())
+        val floorNames = mutableMapOf<Int, String>()
+        val namesJson = item.optJSONObject("floorNames") ?: JSONObject()
+        namesJson.keys().forEach { key ->
+            val floor = key.toIntOrNull()
+            require(floor != null && floor in 1..floors) { "$id: unknown floorNames floor $key" }
+            floorNames[floor] = namesJson.nonBlankString(key)
+        }
         val busyRate = item.getDouble("busyRate")
         require(busyRate in 0.0..1.0) { "$id: busyRate must be between 0 and 1" }
         val pattern = item.nonBlankString("codePattern")
@@ -105,12 +134,14 @@ class CampusJsonParser {
                 val capacity = if (override?.has("capacity") == true) override.getInt("capacity")
                     else typeCapacities[type] ?: defaultCapacity
                 require(capacity > 0) { "$code: capacity must be positive" }
-                Room(code, code, id, floor, index, type, capacity, code in maintenance)
+                val name = if (override?.has("name") == true) override.nonBlankString("name") else null
+                Room(code, code, id, floor, index, type, capacity, code in maintenance, name)
             }
         }
         val unknownMaintenance = maintenance - rooms.map { it.code }.toSet()
         require(unknownMaintenance.isEmpty()) { "$id: unknown maintenance code(s): $unknownMaintenance" }
-        return Building(id, item.nonBlankString("name"), floors, roomsPerFloor, point, cellWidthFactor, rooms, busyRate)
+        return Building(id, item.nonBlankString("name"), floors, roomsPerFloor, point, cellWidthFactor, rooms,
+            busyRate, orientation, aisle, floorNames, singleRoom, footprint)
     }
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

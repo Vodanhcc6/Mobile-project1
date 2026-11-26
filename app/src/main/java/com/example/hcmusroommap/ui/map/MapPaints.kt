@@ -11,6 +11,7 @@ import android.graphics.Shader
 import com.example.hcmusroommap.R
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.RoomType
+import com.example.hcmusroommap.domain.model.DecorationKind
 
 /** Shared map/legend visual vocabulary. All graphics objects are created here once. */
 class MapPaints(private val context: Context) {
@@ -21,23 +22,49 @@ class MapPaints(private val context: Context) {
     val heat = arrayOf(fill(R.color.map_heat_low), fill(R.color.map_heat_medium),
         fill(R.color.map_heat_high), fill(R.color.map_heat_full))
     val decorations = arrayOf(fill(R.color.map_road), fill(R.color.map_gate), fill(R.color.map_yard),
-        fill(R.color.map_parking), fill(R.color.map_canteen))
+        fill(R.color.map_parking), fill(R.color.map_canteen), fill(R.color.map_trees), fill(R.color.map_office),
+        fill(R.color.map_study_area))
     val background = fill(R.color.map_background)
     val body = fill(R.color.map_body)
     val dim = fill(R.color.map_dim)
     val border = fill(R.color.map_border).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f }
+    val studyBorder = fill(R.color.map_study_border).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f }
     val selected = fill(R.color.map_selected).apply { style = Paint.Style.STROKE }
     val text = fill(R.color.map_text).apply { textAlign = Paint.Align.CENTER }
     val headerText = fill(R.color.map_text)
     val badgeText = fill(R.color.map_text).apply { textAlign = Paint.Align.RIGHT }
     val symbol = fill(R.color.map_text).apply { textAlign = Paint.Align.CENTER; textSize = 10f }
     val glyph = fill(R.color.map_text).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
+    private val stairsPath = Path().apply {
+        moveTo(-6f, 6f); lineTo(-3f, 6f); lineTo(-3f, 3f); lineTo(0f, 3f)
+        lineTo(0f, 0f); lineTo(3f, 0f); lineTo(3f, -3f); lineTo(6f, -3f); lineTo(6f, -6f)
+    }
     private val hatchPath = Path().apply { moveTo(-4f, 8f); lineTo(8f, -4f); moveTo(4f, 12f); lineTo(12f, 4f) }
     val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         val tile = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         val stroke = fill(R.color.map_border).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
         Canvas(tile).drawPath(hatchPath, stroke)
         shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+
+    fun drawStairs(canvas: Canvas, x: Float, y: Float, verticalBuilding: Boolean = false) {
+        canvas.save()
+        canvas.translate(x, y)
+        if (verticalBuilding) canvas.rotate(90f)
+        canvas.drawPath(stairsPath, border)
+        canvas.restore()
+    }
+
+    fun drawTrees(canvas: Canvas, rect: RectF) {
+        val vertical = rect.height() > rect.width()
+        val length = if (vertical) rect.height() else rect.width()
+        val radius = minOf(7f, minOf(rect.width(), rect.height()) / 3f)
+        var along = radius + 4f
+        while (along <= length - radius) {
+            canvas.drawCircle(if (vertical) rect.centerX() else rect.left + along,
+                if (vertical) rect.top + along else rect.centerY(), radius, decorations[DecorationKind.TREES.ordinal])
+            along += 24f
+        }
     }
 
     fun drawCell(canvas: Canvas, rect: RectF, status: RoomStatus, type: RoomType) {

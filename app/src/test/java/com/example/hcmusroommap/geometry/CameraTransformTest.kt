@@ -14,30 +14,41 @@ class CameraTransformTest {
 
     @Test fun realCampusDefaultIsLargeEnoughAndFullyVisibleInBothOrientations() {
         val geometry = CampusGeometry(realCampus())
-        // Portrait, landscape expanded, landscape collapsed, and the actual 56dp strip
+        // Portrait uses the allowed 408px strip fallback; landscape covers both panel states.
         // plus representative 24dp status / 8dp gesture bars at density 3.4.
         val cases = listOf(
-            Viewport(1220f, 2712f, 0f, 540f, 0f, 420f),
+            Viewport(1220f, 2712f, 0f, 110f + 408f + 8f, 0f, 504f),
             Viewport(2712f, 1220f, 0f, 150f, 2712f * 0.36f, 0f),
-            Viewport(2712f, 1220f, 0f, 150f, 56f * 3.4f, 0f),
+            Viewport(2712f, 1220f, 0f, 56f * 3.4f, 56f * 3.4f, 8f * 3.4f),
             Viewport(2712f, 1220f - 24f * 3.4f, 0f, 56f * 3.4f, 2712f * 0.36f, 0f),
             Viewport(2712f, 1220f - 24f * 3.4f, 0f, 56f * 3.4f, 2712f * 0.36f, 8f * 3.4f)
         )
         for ((w, h, left, top, right, bottom) in cases) {
-            val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds)
+            val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds, defaultPaddingPx = 4f * 3.4f)
             c.setInsets(left, top, right, bottom)
             c.setViewport(w, h)
-            assertTrue("Default scale ${c.scale} for $w x $h", c.scale >= 1.05f)
-            assertTrue(40f * c.scale >= 42f)
+            val minimum = if (w < h) 1.20f else if (h == 1220f) 0.80f else 0.73f
+            assertTrue("Default scale ${c.scale} for $w x $h", c.scale >= minimum)
+            println("Campus default $w x $h (insets $left, $top, $right, $bottom): ${c.scale}")
             assertEquals(c.defaultView().scale, c.scale, 0.0001f)
-            for (rect in geometry.grids.map { it.rect } + geometry.campus.decorations.map { it.rect }) {
+            for (rect in geometry.grids.map { it.rect }) {
                 val a = c.worldToScreen(rect.left, rect.top)
                 val b = c.worldToScreen(rect.right, rect.bottom)
-                assertTrue(a.x >= left && a.y >= top)
-                assertTrue(b.x <= w - right && b.y <= h - bottom)
+                assertTrue(a.x >= left + c.defaultPaddingPx && a.y >= top + c.defaultPaddingPx)
+                assertTrue(b.x <= w - right - c.defaultPaddingPx && b.y <= h - bottom - c.defaultPaddingPx)
             }
             if (w > h) assertTrue(h - top - bottom >= 1220f * 0.75f)
         }
+    }
+
+    @Test fun overviewContainsOnlyBuildingGridsAndTheirLabelZonesWithFourWorldUnitsOfMargin() {
+        val geometry = CampusGeometry(realCampus())
+        val rects = geometry.grids.map { it.rect }
+        val overview = geometry.overviewBounds
+        assertEquals(rects.minOf { it.left } - 4f, overview.left, 0f)
+        assertEquals(rects.minOf { it.top } - 36f - 4f, overview.top, 0f)
+        assertEquals(rects.maxOf { it.right } + 4f, overview.right, 0f)
+        assertEquals(rects.maxOf { it.bottom } + 4f, overview.bottom, 0f)
     }
 
     @Test fun fourSideInsetsCenterFitAndRoomTargetsInTheVisibleRectangle() {

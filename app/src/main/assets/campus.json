@@ -1,57 +1,457 @@
 {
-  "world": { "width": 1100, "height": 928 },
+  "world": {
+    "width": 1064,
+    "height": 1248
+  },
   "buildings": [
     {
-      "id": "I", "name": "Tòa I", "floors": 8, "roomsPerFloor": 6,
-      "origin": [24, 60], "codePattern": "{b}{f}{n}",
-      "defaultType": "LECTURE", "defaultCapacity": 70, "busyRate": 0.65,
-      "floorTypes": { "6": "COMPUTER_LAB", "7": "LAB" },
-      "typeCapacity": { "COMPUTER_LAB": 40, "LAB": 30 },
-      "overrides": [], "maintenance": ["I74"]
+      "id": "GD2",
+      "name": "Giảng đường 2",
+      "orientation": "HORIZONTAL",
+      "floors": 1,
+      "roomsPerFloor": 1,
+      "origin": [
+        72,
+        16
+      ],
+      "codePattern": "{b}",
+      "defaultType": "HALL",
+      "defaultCapacity": 300,
+      "busyRate": 0.5,
+      "singleRoom": true,
+      "footprint": {
+        "width": 196,
+        "height": 128
+      },
+      "overrides": [
+        {
+          "floor": 1,
+          "index": 1,
+          "name": "Giảng đường 2"
+        }
+      ]
     },
     {
-      "id": "TV", "name": "Thư viện", "floors": 3, "roomsPerFloor": 4,
-      "origin": [388, 60], "codePattern": "TV{f}.{n}",
-      "defaultType": "LIBRARY", "defaultCapacity": 20, "busyRate": 0.20,
-      "maintenance": ["TV2.3"]
+      "id": "H",
+      "name": "Tòa H",
+      "orientation": "HORIZONTAL",
+      "floors": 2,
+      "roomsPerFloor": 3,
+      "origin": [
+        72,
+        184
+      ],
+      "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 50,
+      "busyRate": 0.4
     },
     {
-      "id": "E", "name": "Tòa E", "floors": 5, "roomsPerFloor": 8,
-      "origin": [664, 60], "codePattern": "{b}{f}{nn}",
-      "defaultType": "LECTURE", "defaultCapacity": 80, "busyRate": 0.60,
-      "maintenance": ["E305"]
+      "id": "F",
+      "name": "Tòa F",
+      "orientation": "HORIZONTAL",
+      "floors": 3,
+      "roomsPerFloor": 14,
+      "origin": [
+        292,
+        152
+      ],
+      "codePattern": "{b}{f}{nn}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 50,
+      "busyRate": 0.5,
+      "floorTypes": {
+        "3": "LAB"
+      },
+      "typeCapacity": {
+        "LAB": 30
+      },
+      "maintenance": [
+        "F210"
+      ]
     },
     {
-      "id": "B", "name": "Tòa B", "floors": 5, "roomsPerFloor": 6,
-      "origin": [24, 480], "codePattern": "{b}{f}{n}",
-      "defaultType": "LECTURE", "defaultCapacity": 60, "busyRate": 0.50,
-      "maintenance": ["B52"]
+      "id": "C",
+      "name": "Tòa C",
+      "orientation": "VERTICAL",
+      "floors": 4,
+      "roomsPerFloor": 6,
+      "origin": [
+        128,
+        380
+      ],
+      "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 60,
+      "busyRate": 0.45,
+      "floorTypes": {
+        "4": "LAB"
+      },
+      "typeCapacity": {
+        "LAB": 30,
+        "COMPUTER_LAB": 40
+      },
+      "overrides": [
+        {
+          "floor": 2,
+          "index": 3,
+          "code": "C23A",
+          "type": "COMPUTER_LAB",
+          "capacity": 40
+        }
+      ]
     },
     {
-      "id": "C", "name": "Tòa C", "floors": 4, "roomsPerFloor": 6,
-      "origin": [388, 480], "codePattern": "{b}{f}{n}",
-      "defaultType": "LECTURE", "defaultCapacity": 60, "busyRate": 0.45,
-      "floorTypes": { "4": "LAB" },
-      "typeCapacity": { "COMPUTER_LAB": 40, "LAB": 30 },
-      "overrides": [ { "floor": 2, "index": 3, "code": "C23A", "type": "COMPUTER_LAB", "capacity": 40 } ]
+      "id": "B",
+      "name": "Tòa B",
+      "orientation": "VERTICAL",
+      "floors": 5,
+      "roomsPerFloor": 6,
+      "origin": [
+        392,
+        380
+      ],
+      "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 60,
+      "busyRate": 0.55,
+      "maintenance": [
+        "B52"
+      ]
     },
     {
-      "id": "F", "name": "Tòa F", "floors": 4, "roomsPerFloor": 6,
-      "origin": [752, 480], "codePattern": "{b}{f}{nn}",
-      "defaultType": "LECTURE", "defaultCapacity": 50, "busyRate": 0.40,
-      "floorTypes": { "4": "LAB" }, "typeCapacity": { "LAB": 30 }
+      "id": "A",
+      "name": "Tòa A",
+      "orientation": "VERTICAL",
+      "floors": 4,
+      "roomsPerFloor": 6,
+      "origin": [
+        704,
+        380
+      ],
+      "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 60,
+      "busyRate": 0.45
     },
     {
-      "id": "HT", "name": "Hội trường", "floors": 1, "roomsPerFloor": 2,
-      "origin": [24, 744], "codePattern": "HT{n}", "cellWidthFactor": 3,
-      "defaultType": "HALL", "defaultCapacity": 300, "busyRate": 0.15
+      "id": "E",
+      "name": "Tòa E",
+      "orientation": "VERTICAL",
+      "floors": 5,
+      "roomsPerFloor": 6,
+      "origin": [
+        868,
+        380
+      ],
+      "codePattern": "{b}{f}{nn}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 80,
+      "busyRate": 0.6,
+      "maintenance": [
+        "E305"
+      ]
+    },
+    {
+      "id": "I",
+      "name": "Tòa I",
+      "orientation": "HORIZONTAL",
+      "floors": 10,
+      "roomsPerFloor": 6,
+      "origin": [
+        128,
+        800
+      ],
+      "codePattern": "{b}{f}{n}",
+      "defaultType": "LECTURE",
+      "defaultCapacity": 70,
+      "busyRate": 0.65,
+      "floorTypes": {
+        "1": "HALL",
+        "6": "COMPUTER_LAB",
+        "7": "LAB",
+        "9": "LIBRARY",
+        "10": "LIBRARY"
+      },
+      "typeCapacity": {
+        "HALL": 250,
+        "COMPUTER_LAB": 40,
+        "LAB": 30,
+        "LIBRARY": 20
+      },
+      "maintenance": [
+        "I74"
+      ],
+      "aisle": {
+        "kind": "STAIRS",
+        "width": 36
+      },
+      "floorNames": {
+        "1": "Hội trường I",
+        "5": "Khoa CNTT · I54",
+        "9": "Thư viện",
+        "10": "Thư viện"
+      },
+      "overrides": [
+        {
+          "floor": 1,
+          "index": 1,
+          "name": "Hội trường I"
+        },
+        {
+          "floor": 1,
+          "index": 2,
+          "name": "Hội trường I"
+        },
+        {
+          "floor": 1,
+          "index": 3,
+          "name": "Hội trường I"
+        },
+        {
+          "floor": 1,
+          "index": 4,
+          "name": "Phòng họp 11",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 1,
+          "index": 5,
+          "name": "Phòng họp 12",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 1,
+          "index": 6,
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 5,
+          "index": 1,
+          "name": "PTN Hóa học ứng dụng",
+          "type": "LAB",
+          "capacity": 30
+        },
+        {
+          "floor": 5,
+          "index": 2,
+          "name": "PTN Hóa Nano (BM Hóa lý)",
+          "type": "LAB",
+          "capacity": 30
+        },
+        {
+          "floor": 5,
+          "index": 3,
+          "name": "BM Hóa dược",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 5,
+          "index": 4,
+          "name": "Văn phòng khoa CNTT",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 5,
+          "index": 5,
+          "name": "Phòng máy",
+          "type": "COMPUTER_LAB",
+          "capacity": 40
+        },
+        {
+          "floor": 5,
+          "index": 6,
+          "name": "Bộ phận Kỹ thuật",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 8,
+          "index": 1,
+          "name": "Phòng Robotics – IoT",
+          "type": "LAB",
+          "capacity": 30
+        },
+        {
+          "floor": 8,
+          "index": 2,
+          "name": "Hệ thống Di động & Media",
+          "type": "LAB",
+          "capacity": 30
+        },
+        {
+          "floor": 8,
+          "index": 3,
+          "name": "Phòng Vật lý Tính toán",
+          "type": "LAB",
+          "capacity": 30
+        },
+        {
+          "floor": 8,
+          "index": 4,
+          "name": "BM Hệ thống thông tin",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 8,
+          "index": 5,
+          "name": "BM Công nghệ phần mềm",
+          "type": "LECTURE",
+          "capacity": 20
+        },
+        {
+          "floor": 8,
+          "index": 6,
+          "name": "BM Khoa học máy tính",
+          "type": "LECTURE",
+          "capacity": 20
+        }
+      ]
+    },
+    {
+      "id": "GD1",
+      "name": "Giảng đường 1",
+      "orientation": "HORIZONTAL",
+      "floors": 1,
+      "roomsPerFloor": 1,
+      "origin": [
+        600,
+        840
+      ],
+      "codePattern": "{b}",
+      "defaultType": "HALL",
+      "defaultCapacity": 300,
+      "busyRate": 0.5,
+      "singleRoom": true,
+      "footprint": {
+        "width": 196,
+        "height": 128
+      },
+      "overrides": [
+        {
+          "floor": 1,
+          "index": 1,
+          "name": "Giảng đường 1"
+        }
+      ]
     }
   ],
   "decorations": [
-    { "kind": "ROAD", "rect": [24, 404, 1076, 440], "label": "Đường nội bộ" },
-    { "kind": "GATE", "rect": [24, 868, 1076, 904], "label": "Cổng chính – Đường Nguyễn Văn Cừ" },
-    { "kind": "YARD", "rect": [388, 744, 588, 844], "label": "Sân trường" },
-    { "kind": "PARKING", "rect": [788, 744, 928, 814], "label": "Bãi xe" },
-    { "kind": "CANTEEN", "rect": [628, 744, 748, 814], "label": "Căng tin" }
+    {
+      "kind": "ROAD",
+      "rect": [
+        16,
+        16,
+        52,
+        1184
+      ],
+      "label": "Đường nội bộ"
+    },
+    {
+      "kind": "ROAD",
+      "rect": [
+        52,
+        316,
+        1048,
+        340
+      ],
+      "label": "Đường nội bộ"
+    },
+    {
+      "kind": "ROAD",
+      "rect": [
+        52,
+        738,
+        1048,
+        762
+      ],
+      "label": null
+    },
+    {
+      "kind": "CANTEEN",
+      "rect": [
+        72,
+        380,
+        112,
+        732
+      ],
+      "label": "Căng tin"
+    },
+    {
+      "kind": "YARD",
+      "rect": [
+        588,
+        420,
+        688,
+        690
+      ],
+      "label": "Sân cờ"
+    },
+    {
+      "kind": "TREES",
+      "rect": [
+        492,
+        800,
+        520,
+        1100
+      ],
+      "label": null
+    },
+    {
+      "kind": "TREES",
+      "rect": [
+        560,
+        800,
+        588,
+        1100
+      ],
+      "label": null
+    },
+    {
+      "kind": "OFFICE",
+      "rect": [
+        600,
+        992,
+        780,
+        1060
+      ],
+      "label": "Văn phòng thông tin"
+    },
+    {
+      "kind": "PARKING",
+      "rect": [
+        840,
+        900,
+        1036,
+        980
+      ],
+      "label": "Bãi giữ xe"
+    },
+    {
+      "kind": "GATE",
+      "rect": [
+        0,
+        1196,
+        1064,
+        1232
+      ],
+      "label": "Cổng chính – Đường Nguyễn Văn Cừ"
+    },
+    {
+      "kind": "STUDY_AREA",
+      "rect": [
+        292,
+        380,
+        376,
+        732
+      ],
+      "label": "Khu tự học"
+    }
   ]
 }

@@ -48,22 +48,22 @@ Mã phòng **có thật** ở cơ sở 1 (NVC), lấy từ TKB khoa CNTT HK2/202
 
 | Khối | Hướng vẽ | Tầng × phòng/tầng | Số đối tượng | Ghi chú |
 |---|---|---|---|---|
-| Giảng đường 2 (GD2) | ngang | 2 × 3 | 6 | Giảng đường lớn |
+| Giảng đường 2 (GD2) | một phòng | 1 | 1 | Một giảng đường rất lớn (mã GD2, 300 chỗ) |
 | Tòa H | ngang | 2 × 3 | 6 | Lý thuyết |
 | Tòa F | ngang | 3 × 14 | 42 | Lý thuyết, tầng 3 Lab (F303) |
 | Tòa C | dọc | 4 × 6 | 24 | Lý thuyết + phòng máy C23A, C35, C36 |
-| Khu tự học (KTH) | dọc | 2 × 6 | 12 | Phòng tự học nhóm |
 | Tòa B | dọc | 5 × 6 | 30 | Lý thuyết (B44) |
 | Tòa A | dọc | 4 × 6 | 24 | Lý thuyết |
 | Tòa E | dọc | 5 × 6 | 30 | Lý thuyết (E302, E401, E404) |
-| Tòa I | ngang | 10 × 4 | 40 | Tầng 1 Hội trường I, tầng 6 phòng máy (I61, I62), tầng 7 Lab, tầng 9–10 Thư viện |
-| Giảng đường 1 (GD1) | ngang | 2 × 3 | 6 | Giảng đường lớn |
-| Trung tâm tin học (TTTH) | ngang | 2 × 3 | 6 | Phòng máy |
-| **Tổng** | | | **226** | nằm trong 150–250 ✅ |
+| Tòa I | ngang | 10 × 6 (3 · cầu thang · 3) | 60 | Tầng 1 Hội trường I + phòng họp 11, 12; tầng 5 VP khoa CNTT (I54); tầng 6 phòng máy (I61, I62); tầng 7 Lab; tầng 8 các bộ môn CNTT; tầng 9–10 Thư viện |
+| Giảng đường 1 (GD1) | một phòng | 1 | 1 | Một giảng đường rất lớn (mã GD1, 300 chỗ) |
+| **Tổng** | | | **218** | nằm trong 150–250 ✅ |
 
-Bố cục theo **sơ đồ chính thức cơ sở 1** (người dùng cung cấp): F chạy dọc phía sau; dưới F từ trái qua phải là căng tin, C, khu tự học, B, sân cờ, A, E; góc trái trên GD2 và H; phía dưới là Tòa I bên trái, hàng cây hai bên lối từ cổng chính, GD1, Văn phòng thông tin, Trung tâm tin học bên phải; đường nội bộ vòng bên trái và cắt ngang khuôn viên. Các dãy C, B, A, E, khu tự học vẽ **dọc** (tầng là cột, phòng xếp theo hàng) để giống hình dạng thật.
+Tòa I đối chiếu với mặt bằng tầng 1, 5, 8 trên VR tour HCMUS (https://hcmusvrtour.netlify.app/): mỗi tầng có 3 phòng mỗi bên, lõi giữa gồm giếng trời, thang máy và cầu thang. Tên phòng thật của tầng 1, 5, 8 được gắn vào trường `name` của phòng. Các tòa khác VR tour chỉ có mô hình 3D tổng thể; vị trí khớp với sơ đồ chính thức, số phòng/tầng vẫn là ước lượng.
 
-Đối tượng trang trí (không tính vào số phòng, không hit-test): đường nội bộ, căng tin, sân cờ, hai hàng cây, Văn phòng thông tin, bãi giữ xe, cổng chính đường Nguyễn Văn Cừ.
+Bố cục theo **sơ đồ chính thức cơ sở 1** (người dùng cung cấp): F chạy dọc phía sau; dưới F từ trái qua phải là căng tin, C, khu tự học, B, sân cờ, A, E; góc trái trên GD2 và H; phía dưới là Tòa I bên trái, hàng cây hai bên lối từ cổng chính, GD1, Văn phòng thông tin bên phải; đường nội bộ vòng bên trái và cắt ngang khuôn viên. Các dãy C, B, A, E vẽ **dọc** (tầng là cột, phòng xếp theo hàng) để giống hình dạng thật.
+
+Đối tượng trang trí (không tính vào số phòng, không hit-test): đường nội bộ, căng tin, khu tự học (chỉ là một vùng có tên, không chia phòng, không đặt), sân cờ, hai hàng cây, Văn phòng thông tin, bãi giữ xe, cổng chính đường Nguyễn Văn Cừ.
 
 > ⚠️ **Vị trí các tòa theo sơ đồ thật; số tầng và số phòng mỗi tầng là ước lượng** (trừ tòa I có tầng 9–10 là thư viện). Nếu biết số tầng thật, chỉ cần sửa `campus.json`.
 
