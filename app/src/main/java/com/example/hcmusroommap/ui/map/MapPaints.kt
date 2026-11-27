@@ -1,7 +1,6 @@
 package com.example.hcmusroommap.ui.map
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.DashPathEffect
 import android.graphics.Typeface
@@ -10,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
 import com.example.hcmusroommap.R
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.RoomType
@@ -63,7 +64,7 @@ class MapPaints(private val context: Context) {
     }
     private val hatchPath = Path().apply { moveTo(-4f, 8f); lineTo(8f, -4f); moveTo(4f, 12f); lineTo(12f, 4f) }
     private val hatchStroke = fill(R.color.map_hatch).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
-    private val hatchTile = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+    private val hatchTile = createBitmap(8, 8).apply {
         Canvas(this).drawPath(hatchPath, hatchStroke)
     }
     val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -71,11 +72,10 @@ class MapPaints(private val context: Context) {
     }
 
     fun drawStairs(canvas: Canvas, x: Float, y: Float, verticalBuilding: Boolean = false) {
-        canvas.save()
-        canvas.translate(x, y)
-        if (verticalBuilding) canvas.rotate(90f)
-        canvas.drawPath(stairsPath, border)
-        canvas.restore()
+        canvas.withTranslation(x, y) {
+            if (verticalBuilding) canvas.rotate(90f)
+            canvas.drawPath(stairsPath, border)
+        }
     }
 
     fun drawTrees(canvas: Canvas, rect: RectF) {

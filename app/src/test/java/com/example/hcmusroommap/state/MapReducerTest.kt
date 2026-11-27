@@ -28,6 +28,15 @@ class MapReducerTest {
         }
     }
 
+    @Test fun emptyCombinedFiltersKeepSelectionDetailAndExpandedSheet() {
+        val selected = reducer.toggleRoom(initial(), "E401").state.copy(sheetExpanded = true)
+        val filtered = reducer.setFilter(selected, FilterCriteria(buildingIds = setOf("I"),
+            types = setOf(RoomType.COMPUTER_LAB), statuses = setOf(RoomStatus.BOOKED), query = "i6"))
+        assertTrue(filtered.matchingIds!!.isEmpty())
+        assertEquals(selected.copy(filter = filtered.filter, matchingIds = emptySet()), filtered)
+        assertEquals(selected, reducer.setFilter(filtered, FilterCriteria()))
+    }
+
     @Test fun blockedStatusesEmitInfoAndOnlyChangeDetail() {
         for (status in listOf(RoomStatus.BOOKED, RoomStatus.MINE, RoomStatus.UNAVAILABLE)) {
             val state = initial().let { it.copy(statusMap = it.statusMap + ("E401" to status)) }

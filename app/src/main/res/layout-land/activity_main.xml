@@ -164,4 +164,15 @@
         </androidx.core.widget.NestedScrollView>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/resetView"
+        style="@style/Widget.Material3.FloatingActionButton.Secondary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="0dp"
+        android:contentDescription="@string/reset_view_description"
+        app:fabSize="normal"
+        app:layout_dodgeInsetEdges="none"
+        app:srcCompat="@drawable/ic_center_focus" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

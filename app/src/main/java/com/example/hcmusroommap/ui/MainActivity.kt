@@ -1,21 +1,13 @@
 ﻿package com.example.hcmusroommap.ui
 
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -25,60 +17,38 @@ import com.example.hcmusroommap.data.BookingGenerator
 import com.example.hcmusroommap.data.CampusRepository
 import com.example.hcmusroommap.databinding.ActivityMainBinding
 import com.example.hcmusroommap.domain.model.BookingOwner
-import com.example.hcmusroommap.domain.model.TimeSlot
-import com.example.hcmusroommap.domain.FilterCriteria
 import com.example.hcmusroommap.domain.model.RoomStatus
+import com.example.hcmusroommap.domain.model.TimeSlot
 import com.example.hcmusroommap.geometry.CameraSnapshot
 import com.example.hcmusroommap.geometry.CampusGeometry
 import com.example.hcmusroommap.state.Effect
 import com.example.hcmusroommap.state.MapState
 import com.example.hcmusroommap.state.MapViewModel
-import com.example.hcmusroommap.state.SheetSummary
-import com.example.hcmusroommap.ui.sheet.SelectedRoomAdapter
-import com.example.hcmusroommap.ui.sheet.SheetMetrics
-import com.example.hcmusroommap.ui.sheet.SelectedRoomRow
-import com.example.hcmusroommap.ui.legend.LegendSwatchView
+import com.example.hcmusroommap.ui.controls.ResetButtonController
+import com.example.hcmusroommap.ui.legend.LegendController
 import com.example.hcmusroommap.ui.map.CampusMapView
-import com.example.hcmusroommap.ui.map.MapPaints
+import com.example.hcmusroommap.ui.sheet.SheetController
+import com.example.hcmusroommap.ui.topbar.TopBarController
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.datepicker.CalendarConstraints
-import com.google.android.material.datepicker.CompositeDateValidator
-import com.google.android.material.datepicker.DateValidatorPointForward
-import com.google.android.material.datepicker.DateValidatorPointBackward
-import com.google.android.material.datepicker.MaterialDatePicker
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     private lateinit var binding: ActivityMainBinding
     private lateinit var viewModel: MapViewModel
     private val clock = Clock.systemDefaultZone()
-    private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
     private lateinit var labels: MapLabels
-    private var sheet: BottomSheetBehavior<FrameLayout>? = null
-    private lateinit var selectedAdapter: SelectedRoomAdapter
-    private var searchJob: Job? = null
-    private var filterSheet: FilterSheet? = null
-    private var syncingSearch = false
-    private var previousState: MapState? = null
-    private var sheetHeaderBound = false
-    private var mapInsetTop = -1
-    private var mapInsetBottom = -1
-    private var navigationInset = 0
+    private lateinit var topBar: TopBarController
+    private lateinit var sheetController: SheetController
+    private lateinit var legend: LegendController
     private var imeVisible = false
     private val searchBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = dismissSearch()
+        override fun handleOnBackPressed() = topBar.dismissSearch()
     }
     private val focusBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (viewModel.state.value.sheetExpanded || sheet?.state == BottomSheetBehavior.STATE_EXPANDED)
+            if (viewModel.state.value.sheetExpanded || sheetController.isExpanded)
                 viewModel.setSheetExpanded(false)
             else exitFocus()
         }
@@ -100,35 +70,34 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         binding.campusMap.listener = this
         binding.campusMap.setCampus(CampusGeometry(viewModel.repository.campus), viewModel.cameraSnapshot)
         binding.campusMap.setState(viewModel.state.value)
+        legend = LegendController(this, binding)
+        topBar = TopBarController(this, binding, viewModel, labels, clock) { searchBack.isEnabled = it }
+        val resetButton = ResetButtonController(binding.resetView, viewModel.resetButtonPosition,
+            viewModel::saveResetButtonPosition)
+        sheetController = SheetController(this, binding, viewModel, labels, legend::sizeOverlays, resetButton)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // BottomSheetBehavior positions against the full parent bottom, ignoring parent padding.
             // Include navigation clearance inside the sheet and its peek instead.
-            navigationInset = bars.bottom
             view.setPadding(bars.left, bars.top, bars.right, 0)
-            // The behavior can replace padding on its own view; this inner container owns it.
-            binding.sheetContent.setPadding(0, 0, 0, navigationInset)
+            sheetController.applyNavigationInset(bars.bottom)
             val nextImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
-            if (imeVisible && !nextImeVisible) dismissSearch()
+            if (imeVisible && !nextImeVisible) topBar.dismissSearch()
             imeVisible = nextImeVisible
-            sizeOverlays()
             insets
         }
         onBackPressedDispatcher.addCallback(this, focusBack)
         onBackPressedDispatcher.addCallback(this, searchBack)
         binding.backChip.setOnClickListener { exitFocus() }
-        binding.legendToggle.setOnClickListener {
-            binding.legendCard.isVisible = !binding.legendCard.isVisible
-            binding.legendToggle.isSelected = binding.legendCard.isVisible
+        binding.resetView.setOnClickListener {
+            exitFocus()
+            Snackbar.make(binding.root, R.string.reset_view_feedback, Snackbar.LENGTH_SHORT)
+                .apply { if (resetButton.resolvedFraction >= 0.5f) setAnchorView(binding.resetView) }.show()
         }
-        buildLegend()
-        setupControls()
-        setupSheet()
-        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sizeOverlays() }
-        binding.topStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sizeOverlays() }
+        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sheetController.sizeOverlays() }
+        binding.topStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sheetController.sizeOverlays() }
+        binding.resetView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sheetController.sizeOverlays() }
         ViewCompat.requestApplyInsets(binding.root)
-        @Suppress("UNCHECKED_CAST")
-        (supportFragmentManager.findFragmentByTag("datePicker") as? MaterialDatePicker<Long>)?.let(::bindDatePicker)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.state.collect { render(it) } }
@@ -139,290 +108,13 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
 
     private fun render(state: MapState) {
         binding.campusMap.setState(state)
-        binding.slotText.text = labels.slot(state.slot, LocalDate.now(clock))
         focusBack.isEnabled = state.focusedBuildingId != null || state.sheetExpanded
         binding.backChip.isVisible = state.focusedBuildingId != null
         state.focusedBuildingId?.let {
             binding.backChip.text = getString(R.string.focus_back, viewModel.repository.campus.building(it)!!.name)
         }
-        renderFilters(state)
-        renderSheet(state)
-        previousState = state
-    }
-
-    private fun setupControls() {
-        binding.slotText.setOnClickListener { openDatePicker() }
-        binding.currentSlot.setOnClickListener { viewModel.resetSlot() }
-        binding.searchField.doAfterTextChanged {
-            if (!syncingSearch) {
-                searchJob?.cancel()
-                val query = it.toString()
-                searchJob = lifecycleScope.launch {
-                    delay(200)
-                    viewModel.setFilter(viewModel.state.value.filter.copy(query = query))
-                }
-            }
-        }
-        binding.searchField.setOnFocusChangeListener { _, focused -> searchBack.isEnabled = focused }
-        binding.searchField.setOnEditorActionListener { _, _, _ ->
-            dismissSearch()
-            true
-        }
-        binding.filterButton.setOnClickListener {
-            dismissSearch()
-            if (filterSheet?.isShowing != true) {
-                filterSheet = FilterSheet(this, viewModel, labels) { clearFilters(keepSearch = true) }
-                filterSheet?.show()
-            }
-        }
-        binding.emptyClear.setOnClickListener { clearFilters() }
-    }
-
-    private fun clearFilters(keepSearch: Boolean = false) {
-        dismissSearch()
-        searchJob?.cancel()
-        val query = if (keepSearch) binding.searchField.text.toString() else ""
-        if (!keepSearch) {
-            syncingSearch = true
-            binding.searchField.setText("")
-            syncingSearch = false
-        }
-        viewModel.setFilter(FilterCriteria(query = query))
-    }
-
-    private fun dismissSearch() {
-        if (binding.searchField.hasFocus()) {
-            binding.searchField.clearFocus()
-            binding.root.requestFocus()
-        }
-        WindowCompat.getInsetsController(window, binding.root).hide(WindowInsetsCompat.Type.ime())
-    }
-
-    private fun renderFilters(state: MapState) {
-        val filter = state.filter
-        if (previousState?.filter?.query != filter.query && binding.searchField.text.toString() != filter.query) {
-            searchJob?.cancel()
-            syncingSearch = true
-            binding.searchField.setText(filter.query)
-            binding.searchField.setSelection(filter.query.length)
-            syncingSearch = false
-        }
-        val count = activeFilterCount(filter)
-        binding.filterButton.text = if (count == 0) "" else getString(R.string.filter_count, count)
-        binding.filterButton.iconPadding = if (count == 0) 0 else (4 * resources.displayMetrics.density).toInt()
-        binding.filterButton.contentDescription = if (count == 0) getString(R.string.filter_title)
-            else getString(R.string.filter_active_description, count)
-        binding.emptyCard.isVisible = state.matchingIds?.isEmpty() == true
-        val previous = previousState
-        if (previous != null && (previous.filter != filter || previous.matchingIds != state.matchingIds)) {
-            if (state.matchingIds?.size == 1) binding.campusMap.animateToRoom(state.matchingIds.single())
-            else if (filter.buildingIds.size == 1 && filter.buildingIds != previous.filter.buildingIds)
-                binding.campusMap.focusBuilding(filter.buildingIds.single())
-        }
-    }
-
-    private fun openDatePicker() {
-        if (supportFragmentManager.findFragmentByTag("datePicker") != null) return
-        val today = LocalDate.now(clock)
-        fun millis(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val start = millis(today); val end = millis(today.plusDays(13))
-        val selection = millis(viewModel.state.value.slot.date).coerceIn(start, end)
-        val constraints = CalendarConstraints.Builder().setStart(start).setEnd(end).setOpenAt(selection)
-            .setValidator(CompositeDateValidator.allOf(listOf(DateValidatorPointForward.from(start), DateValidatorPointBackward.before(end))))
-            .build()
-        val picker = MaterialDatePicker.Builder.datePicker().setTitleText(R.string.choose_date)
-            .setSelection(selection).setCalendarConstraints(constraints).build()
-        bindDatePicker(picker)
-        picker.show(supportFragmentManager, "datePicker")
-    }
-
-    private fun bindDatePicker(picker: MaterialDatePicker<Long>) {
-        picker.clearOnPositiveButtonClickListeners()
-        picker.addOnPositiveButtonClickListener { millis ->
-            val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-            PeriodPickerDialog.create(viewModel.state.value.slot.copy(date = date)).show(supportFragmentManager, "periodPicker")
-        }
-    }
-
-    fun applySlot(slot: TimeSlot) {
-        val today = LocalDate.now(clock)
-        // A dialog may remain open across midnight; recheck its date before applying.
-        if (slot.date in today..today.plusDays(13)) viewModel.setSlot(slot)
-    }
-
-    private fun setupSheet() {
-        binding.bottomSheet?.let { bottomSheet ->
-            val behavior = BottomSheetBehavior.from(bottomSheet)
-            sheet = behavior
-            behavior.isHideable = false
-            behavior.isFitToContents = false
-            behavior.isGestureInsetBottomIgnored = true
-            behavior.skipCollapsed = false
-            behavior.state = if (viewModel.state.value.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
-            behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
-                override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
-                override fun onStateChanged(bottomSheet: View, newState: Int) {
-                    // Both gestures can choose HALF_EXPANDED; it shares the expanded position.
-                    if (newState == BottomSheetBehavior.STATE_HALF_EXPANDED) {
-                        behavior.state = BottomSheetBehavior.STATE_EXPANDED
-                        return
-                    }
-                    if (newState == BottomSheetBehavior.STATE_COLLAPSED || newState == BottomSheetBehavior.STATE_EXPANDED)
-                        viewModel.setSheetExpanded(newState == BottomSheetBehavior.STATE_EXPANDED)
-                }
-            })
-        }
-        binding.sheetHeader.setOnClickListener { viewModel.setSheetExpanded(!viewModel.state.value.sheetExpanded) }
-        binding.bookSelected.setOnClickListener { viewModel.bookSelected() }
-        selectedAdapter = SelectedRoomAdapter(locate = {
-            viewModel.setDetailRoom(it)
-            binding.campusMap.animateToRoom(it)
-            binding.campusMap.flashRoom(it)
-        }, remove = viewModel::removeSelected)
-        binding.selectedRooms.layoutManager = LinearLayoutManager(this)
-        binding.selectedRooms.adapter = selectedAdapter
-        binding.selectedRooms.itemAnimator = null
-    }
-
-    private fun renderSheet(state: MapState) {
-        val campus = viewModel.repository.campus
-        val summary = SheetSummary.from(state, campus, labels)
-        val showSummary = binding.sidePanel == null || state.sheetExpanded
-        val headerChanged = !sheetHeaderBound || binding.sheetSummary.text != summary.text ||
-            binding.sheetSlot.text != binding.slotText.text ||
-            binding.sheetSlot.isVisible != (showSummary && summary.showSlot) ||
-            binding.bookSelected.isVisible != (showSummary && summary.canBook)
-        binding.sheetSummary.isVisible = showSummary
-        binding.sheetSummary.text = summary.text
-        binding.sheetSlot.isVisible = showSummary && summary.showSlot
-        binding.sheetSlot.text = binding.slotText.text
-        binding.bookSelected.isVisible = showSummary && summary.canBook
-        binding.sheetScroll.isVisible = showSummary
-        if (previousState?.sheetExpanded != state.sheetExpanded) {
-            sheet?.state = if (state.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
-        }
-        binding.selectedHeading.isVisible = state.selectedIds.isNotEmpty()
-        selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
-            val room = campus.roomById(id)!!
-            SelectedRoomRow(id, room.code, labels.room(room, campus.building(room.buildingId)!!.name,
-                state.statusMap.getValue(id)), state.matchingIds?.contains(id) == false, labels.roomTitle(room))
-        })
-        binding.detailSection.isVisible = state.detailRoomId != null
-        state.detailRoomId?.let { id ->
-            binding.detailTitle.text = getString(R.string.detail_title, labels.roomTitle(campus.roomById(id)!!), state.slot.date.format(dateFormat))
-            binding.periodTimeline.bind(state.detailPeriods, state.slot)
-            binding.historyRows.text = if (state.detailHistory.isEmpty()) getString(R.string.empty_history)
-                else state.detailHistory.joinToString("\n\n") {
-                    getString(R.string.history_row, it.date.format(dateFormat), labels.periodLabel(it.startPeriod, it.endPeriod),
-                        it.purpose, getString(if (it.owner == BookingOwner.ME) R.string.owner_me else R.string.owner_other))
-                }
-        }
-        if (previousState?.focusedBuildingId != state.focusedBuildingId || previousState?.statusMap != state.statusMap) {
-            binding.floorRows.removeAllViews()
-            state.focusedBuildingId?.let { id ->
-                val building = campus.building(id)!!
-                for (floor in building.floors downTo 1) {
-                    val rooms = building.rooms.filter { it.floor == floor }
-                    val row = com.google.android.material.button.MaterialButton(this).apply {
-                        val density = resources.displayMetrics.density
-                        strokeWidth = (1f * density).toInt()
-                        strokeColor = ColorStateList.valueOf(getColor(R.color.brand_outline))
-                        backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-                        setTextColor(getColor(R.color.map_text))
-                        cornerRadius = (14f * density).toInt()
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        text = getString(R.string.floor_summary, floor, rooms.count { state.statusMap[it.id] == RoomStatus.FREE }, rooms.size)
-                        building.floorNames[floor]?.let { text = getString(R.string.named_floor_summary, text, it) }
-                        setOnClickListener { binding.campusMap.animateToFloor(id, floor) }
-                    }
-                    binding.floorRows.addView(row)
-                }
-            }
-        }
-        sheetHeaderBound = true
-        if (headerChanged || previousState?.sheetExpanded != state.sheetExpanded) sizeOverlays()
-    }
-
-    private fun buildLegend() {
-        val paints = MapPaints(this)
-        val density = resources.displayMetrics.density
-        resources.getStringArray(R.array.legend_labels).forEachIndexed { index, label ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
-            row.addView(LegendSwatchView(this, index, paints), LinearLayout.LayoutParams((40 * density).toInt(), (38 * density).toInt()))
-            row.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(getColor(R.color.map_text)) },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            binding.legendRows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-    }
-
-    private fun sizeOverlays() {
-        if (!::selectedAdapter.isInitialized) return
-        val root = binding.root
-        val w = root.width - root.paddingLeft - root.paddingRight
-        val h = root.height - root.paddingTop - root.paddingBottom
-        if (w <= 0 || h <= 0 || binding.topStrip.height == 0) return
-        val density = resources.displayMetrics.density
-        val margin = (12 * density).toInt()
-        val panel = binding.sidePanel
-        val top = binding.topStrip.bottom - root.paddingTop + if (panel == null) margin else 0
-        val panelWidth = if (panel == null) 0 else if (viewModel.state.value.sheetExpanded)
-            (w * 0.36f).toInt().coerceIn((280 * density).toInt(), (420 * density).toInt())
-            else (56 * density).toInt()
-        val params = binding.legendCard.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-        // Stay to the right of the center in both orientations, with independently scrollable content.
-        val width = (w * if (w > h) 0.30f else 0.45f).toInt()
-        val height = (h * 0.48f).toInt().coerceAtMost((h - top - margin).coerceAtLeast(1))
-        if (params.width != width || params.height != height || params.topMargin != top ||
-            params.marginEnd != margin + panelWidth) {
-            params.width = width; params.height = height; params.topMargin = top
-            params.marginEnd = margin + panelWidth
-            binding.legendCard.layoutParams = params
-        }
-        val chip = binding.backChip.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-        if (chip.topMargin != top) { chip.topMargin = top; binding.backChip.layoutParams = chip }
-        if (panel != null) {
-            val panelParams = panel.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-            val panelHeight = (h - top).coerceAtLeast(1)
-            if (panelParams.width != panelWidth || panelParams.height != panelHeight || panelParams.topMargin != top) {
-                panelParams.width = panelWidth; panelParams.height = panelHeight; panelParams.topMargin = top
-                panel.layoutParams = panelParams
-            }
-            val expanded = viewModel.state.value.sheetExpanded
-            val headerHeight = if (expanded) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT
-            if (binding.sheetHeader.layoutParams.height != headerHeight)
-                binding.sheetHeader.layoutParams = binding.sheetHeader.layoutParams.apply { this.height = headerHeight }
-            val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
-            binding.campusMap.setInsets(if (rtl) panelWidth.toFloat() else 0f, top.toFloat(),
-                if (rtl) 0f else panelWidth.toFloat(), navigationInset.toFloat())
-            binding.emptyCard.translationX = (if (rtl) panelWidth else -panelWidth) / 2f
-            binding.emptyCard.translationY = (top - navigationInset) / 2f
-            return
-        }
-        val sheet = sheet ?: return
-        val bottomSheet = binding.bottomSheet ?: return
-        if (!sheetHeaderBound) return
-        val sheetHeight = (h * 0.60f).toInt().coerceAtLeast(1)
-        val header = binding.sheetHeader
-        if (header.layoutParams.height != LinearLayout.LayoutParams.WRAP_CONTENT)
-            header.layoutParams = header.layoutParams.apply { this.height = LinearLayout.LayoutParams.WRAP_CONTENT }
-        header.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val peek = SheetMetrics.peek(header.measuredHeight, navigationInset, sheetHeight)
-        if (sheet.maxHeight != sheetHeight) sheet.maxHeight = sheetHeight
-        val expandedOffset = root.height - sheetHeight
-        if (sheet.expandedOffset != expandedOffset) sheet.expandedOffset = expandedOffset
-        // Any nested-scroll half stop coincides with the single expanded position.
-        val halfExpandedRatio = sheetHeight.toFloat() / root.height
-        if (sheet.halfExpandedRatio != halfExpandedRatio) sheet.halfExpandedRatio = halfExpandedRatio
-        if (sheet.peekHeight != peek) sheet.peekHeight = peek
-        if (bottomSheet.layoutParams.height != sheetHeight) {
-            bottomSheet.layoutParams = bottomSheet.layoutParams.apply { this.height = sheetHeight }
-        }
-        if (mapInsetTop != top || mapInsetBottom != peek) {
-            mapInsetTop = top; mapInsetBottom = peek
-            binding.campusMap.setInsets(top.toFloat(), peek.toFloat())
-        }
-        binding.emptyCard.translationY = (top - peek) / 2f
+        topBar.render(state)
+        sheetController.render(state)
     }
 
     private fun showEffect(effect: Effect) {
@@ -454,7 +146,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         }.show()
     }
 
-    override fun onMapTouch() = dismissSearch()
+    override fun onMapTouch() = topBar.dismissSearch()
     override fun onRoomTap(id: String) = viewModel.toggleRoom(id)
     override fun onBuildingHeaderTap(id: String) {
         if (viewModel.state.value.focusedBuildingId == id) exitFocus()
@@ -462,19 +154,21 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     }
     override fun onEmptyTap() = Unit
     override fun onCameraSettled(snapshot: CameraSnapshot) = viewModel.saveCamera(snapshot)
-    private fun exitFocus() { viewModel.exitFocus(); binding.campusMap.resetView() }
+    private fun exitFocus() {
+        viewModel.exitFocus()
+        // Let the focus summary update its measured peek/insets before choosing the default view.
+        binding.root.doOnPreDraw { binding.campusMap.resetView() }
+    }
+    fun applySlot(slot: TimeSlot) = topBar.applySlot(slot)
+
     override fun onDestroy() {
-        filterSheet?.dismiss()
-        filterSheet = null
+        topBar.dispose()
         super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         // Commit any text still waiting for the debounce before saving a rotation/process snapshot.
-        searchJob?.cancel()
-        val query = binding.searchField.text.toString()
-        if (query != viewModel.state.value.filter.query)
-            viewModel.setFilter(viewModel.state.value.filter.copy(query = query))
+        topBar.flushSearch()
         binding.campusMap.reportCamera()
         super.onSaveInstanceState(outState)
     }

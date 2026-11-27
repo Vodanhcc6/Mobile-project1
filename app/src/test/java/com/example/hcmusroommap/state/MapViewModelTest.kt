@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import com.example.hcmusroommap.geometry.CameraSnapshot
+import com.example.hcmusroommap.ui.controls.FabPlacement
+import com.example.hcmusroommap.ui.controls.FabPosition
 import com.example.hcmusroommap.testDate
 import org.junit.Assert.*
 import org.junit.Test
@@ -31,6 +33,36 @@ class MapViewModelTest {
         val effect = async(start = CoroutineStart.UNDISPATCHED) { vm.effects.first() }
         action()
         withTimeout(1000) { effect.await() }
+    }
+
+    @Test fun rapidRepeatedTapsKeepParityAndUniqueSavedRows() {
+        val saved = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val vm = MapViewModel(repository(), time, saved)
+        val ids = vm.state.value.statusMap.filterValues { it == RoomStatus.FREE }.keys.take(2)
+        vm.toggleRoom(ids.first())
+        repeat(101) { index ->
+            vm.toggleRoom(ids.last())
+            val expected = if (index % 2 == 0) ids else ids.take(1)
+            assertEquals(expected, vm.state.value.selectedIds)
+            assertEquals(expected, saved.get<ArrayList<String>>(MapViewModel.SELECTED))
+        }
+        assertEquals(ids, MapViewModel(repository(), time, saved).state.value.selectedIds)
+    }
+
+    @Test fun leavingFocusPreservesCombinedEmptyFiltersSelectionAndSheetContent() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val id = vm.state.value.statusMap.entries.first { it.value == RoomStatus.FREE }.key
+        vm.toggleRoom(id)
+        vm.setSheetExpanded(true)
+        vm.focusBuilding("I")
+        vm.setFilter(FilterCriteria(buildingIds = setOf("E"), types = setOf(RoomType.COMPUTER_LAB),
+            statuses = setOf(RoomStatus.BOOKED), query = "Z99"))
+        val before = vm.state.value
+        assertTrue(before.matchingIds!!.isEmpty())
+        assertEquals(listOf(id), before.selectedIds)
+        vm.exitFocus()
+        assertEquals(before.copy(focusedBuildingId = null), vm.state.value)
     }
 
     @Test fun bookingChangesStatusClearsSelectionIncrementsOccupancyAndKeepsDetail() {
@@ -167,6 +199,19 @@ class MapViewModelTest {
         assertTrue(restored.state.value.selectedIds.isEmpty())
         val bookedCopy = SavedStateHandle(copy.keys().associateWith { copy.get<Any?>(it) })
         assertEquals(restored.state.value, MapViewModel(freshRepository(), time, bookedCopy).state.value)
+    }
+
+    @Test fun resetButtonPositionSurvivesNewViewModelWithSameHandle() {
+        val saved = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val first = MapViewModel(repository(), time, saved)
+        assertEquals(FabPlacement.DEFAULT, first.resetButtonPosition)
+        val position = FabPosition(0, 0.25f)
+        first.saveResetButtonPosition(position)
+        assertArrayEquals(floatArrayOf(0f, 0.25f), saved.get<FloatArray>(MapViewModel.RESET_FAB), 0f)
+        assertEquals(position, MapViewModel(repository(), time, saved).resetButtonPosition)
+        val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        assertEquals(position, MapViewModel(repository(), time, copy).resetButtonPosition)
     }
 
     @Test fun selectionFocusSlotAndCameraSurviveNewViewModelWithSameHandle() {

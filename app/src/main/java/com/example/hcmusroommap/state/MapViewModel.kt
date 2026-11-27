@@ -14,6 +14,8 @@ import com.example.hcmusroommap.domain.model.Periods
 import com.example.hcmusroommap.domain.model.RoomStatus
 import com.example.hcmusroommap.domain.model.TimeSlot
 import com.example.hcmusroommap.geometry.CameraSnapshot
+import com.example.hcmusroommap.ui.controls.FabPlacement
+import com.example.hcmusroommap.ui.controls.FabPosition
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +41,14 @@ class MapViewModel(
 
     val cameraSnapshot: CameraSnapshot? get() = savedState.get<FloatArray>(CAMERA)?.let {
         if (it.size == 3) CameraSnapshot(it[0], it[1], it[2]) else null
+    }
+
+    val resetButtonPosition: FabPosition get() = savedState.get<FloatArray>(RESET_FAB)?.let {
+        if (it.size == 2) FabPosition(it[0].toInt(), it[1]) else null
+    } ?: FabPlacement.DEFAULT
+
+    fun saveResetButtonPosition(p: FabPosition) {
+        savedState[RESET_FAB] = floatArrayOf(p.side.toFloat(), p.fraction)
     }
 
     fun toggleRoom(id: String) = accept(reducer.toggleRoom(state.value, id))
@@ -157,6 +167,7 @@ class MapViewModel(
         const val START = "slotStart"
         const val END = "slotEnd"
         const val CAMERA = "cameraSnapshot"
+        const val RESET_FAB = "resetFabPosition"
         const val DETAIL = "detailRoomId"
         const val SHEET = "sheetExpanded"
         const val BUILDINGS = "filterBuildings"

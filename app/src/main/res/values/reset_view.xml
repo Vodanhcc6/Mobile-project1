@@ -1,0 +1,4 @@
+<resources>
+    <string name="reset_view_description">Đặt lại góc nhìn</string>
+    <string name="reset_view_feedback">Đã đặt lại góc nhìn · bộ lọc và phòng đã chọn được giữ nguyên</string>
+</resources>
