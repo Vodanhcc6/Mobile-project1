@@ -132,7 +132,8 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
 
     fun setCampus(value: CampusGeometry, snapshot: CameraSnapshot? = null) {
         geometry = value
-        camera = CameraTransform(value.contentBounds, value.overviewBounds, defaultPaddingPx = 4f * density)
+        camera = CameraTransform(value.contentBounds, value.overviewBounds, defaultPaddingPx = 4f * density,
+            overscrollPx = 16f * density)
         camera?.setInsets(leftInset, topInset, rightInset, bottomInset)
         pendingSnapshot = snapshot
         world = RectF(0f, 0f, value.campus.worldWidth, value.campus.worldHeight)
@@ -358,7 +359,7 @@ class CampusMapView @JvmOverloads constructor(context: Context, attrs: Attribute
         val g = geometry ?: return
         val c = camera ?: return
         val room = g.roomRect(roomId)
-        val targetScale = maxOf(c.scale, minOf(c.maxScale, c.fitScale * 3f))
+        val targetScale = maxOf(c.scale, minOf(c.maxScale, c.defaultScale * 2.5f))
         animateTo(c.centerOn(room.centerX, room.centerY, targetScale))
     }
     fun resetView() { camera?.let { animateTo(it.defaultView()) } }

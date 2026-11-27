@@ -12,12 +12,79 @@ class CameraTransformTest {
     private val bounds = WorldRect(-40f, 60f, 1840f, 1180f)
     private fun camera() = CameraTransform(bounds).apply { setViewport(1080f, 2200f) }
 
-    @Test fun realCampusDefaultIsLargeEnoughAndFullyVisibleInBothOrientations() {
+    @Test fun realCampusPanStopsAtVisibleEdgesWithOptionalOverscroll() {
         val geometry = CampusGeometry(realCampus())
-        // Portrait uses the allowed 408px strip fallback; landscape covers both panel states.
-        // plus representative 24dp status / 8dp gesture bars at density 3.4.
+        val content = geometry.contentBounds
+        for (overscroll in listOf(0f, 16f * 3.4f)) {
+            for ((w, h, left, top, right, bottom) in listOf(
+                Viewport(1220f, 2712f, 0f, 526f, 0f, 504f),
+                Viewport(2712f, 1220f, 0f, 190f, 190f, 27f),
+                Viewport(2712f, 1220f, 190f, 190f, 0f, 27f)
+            )) {
+                val c = CameraTransform(content, geometry.overviewBounds, overscrollPx = overscroll).apply {
+                    setInsets(left, top, right, bottom)
+                    setViewport(w, h)
+                    apply(centerOn(content.centerX, content.centerY, defaultScale * 2f))
+                }
+                for (dx in listOf(-1e6f, 1e6f)) for (dy in listOf(-1e6f, 1e6f)) {
+                    c.panBy(dx, dy)
+                    if (dx > 0) assertEquals(left + overscroll, c.worldToScreen(content.left, content.top).x, 0.01f)
+                    else assertEquals(w - right - overscroll, c.worldToScreen(content.right, content.bottom).x, 0.01f)
+                    if (dy > 0) assertEquals(top + overscroll, c.worldToScreen(content.left, content.top).y, 0.01f)
+                    else assertEquals(h - bottom - overscroll, c.worldToScreen(content.right, content.bottom).y, 0.01f)
+                }
+            }
+        }
+    }
+
+    @Test fun realCampusMinimumZoomCentersAndLocksLandscapeHorizontalAxis() {
+        val geometry = CampusGeometry(realCampus())
+        val content = geometry.contentBounds
+        val c = CameraTransform(content, geometry.overviewBounds, overscrollPx = 16f * 3.4f).apply {
+            setInsets(0f, 190f, 190f, 27f)
+            setViewport(2712f, 1220f)
+        }
+        c.zoomBy(0.01f, 1261f, 691.5f)
+        assertEquals(min(2522f / content.width, 1003f / content.height), c.minScale, 0f)
+        assertEquals(1003f / content.height, c.minScale, 0f)
+        assertEquals(c.minScale, c.scale, 0f)
+        assertTrue(content.width * c.scale + 2 * c.overscrollPx < 2522f)
+        assertEquals(1261f, c.worldToScreen(content.centerX, content.centerY).x, 0.001f)
+        val offset = c.offsetX
+        c.panBy(1e6f, 0f)
+        assertEquals(offset, c.offsetX, 0f)
+        c.panBy(-1e6f, 0f)
+        assertEquals(offset, c.offsetX, 0f)
+        c.zoomBy(1e6f, 1261f, 691.5f)
+        assertEquals(c.maxScale, c.scale, 0f)
+    }
+
+    @Test fun realCampusRotationPreservesZoomRelativeToFitWidthDefault() {
+        val geometry = CampusGeometry(realCampus())
+        for (relativeZoom in listOf(1f, 2f)) {
+            val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds,
+                defaultPaddingPx = 4f * 3.4f).apply {
+                setInsets(0f, 526f, 0f, 504f)
+                setViewport(1220f, 2712f)
+                zoomBy(relativeZoom, 610f, (526f + 2712f - 504f) / 2f)
+            }
+            val saved = c.snapshot()
+            assertEquals(relativeZoom, saved.relScale, 0.001f)
+            c.setViewport(2712f, 1220f)
+            c.setInsets(0f, 190f, 190f, 27f)
+            assertEquals(relativeZoom * c.defaultScale, c.scale, 0.001f)
+            if (relativeZoom == 2f) {
+                assertEquals(saved.centerWorldX, c.snapshot().centerWorldX, 0.001f)
+                assertEquals(saved.centerWorldY, c.snapshot().centerWorldY, 0.001f)
+            }
+        }
+    }
+
+    @Test fun realCampusDefaultFitsVisibleWidthInBothOrientations() {
+        val geometry = CampusGeometry(realCampus())
         val cases = listOf(
-            Viewport(1220f, 2712f, 0f, 110f + 408f + 8f, 0f, 504f),
+            Viewport(1220f, 2712f, 0f, 526f, 0f, 504f),
+            Viewport(2712f, 1220f, 0f, 190f, 190f, 27f),
             Viewport(2712f, 1220f, 0f, 150f, 2712f * 0.36f, 0f),
             Viewport(2712f, 1220f, 0f, 56f * 3.4f, 56f * 3.4f, 8f * 3.4f),
             Viewport(2712f, 1220f - 24f * 3.4f, 0f, 56f * 3.4f, 2712f * 0.36f, 0f),
@@ -27,15 +94,18 @@ class CameraTransformTest {
             val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds, defaultPaddingPx = 4f * 3.4f)
             c.setInsets(left, top, right, bottom)
             c.setViewport(w, h)
-            val minimum = if (w < h) 1.20f else if (h == 1220f) 0.80f else 0.73f
-            assertTrue("Default scale ${c.scale} for $w x $h", c.scale >= minimum)
-            println("Campus default $w x $h (insets $left, $top, $right, $bottom): ${c.scale}")
+            val expected = ((w - left - right - 2 * c.defaultPaddingPx) / geometry.overviewBounds.width)
+                .coerceIn(c.minScale, c.maxScale)
+            assertEquals(expected, c.defaultScale, 0.0001f)
+            assertEquals(expected, c.scale, 0.0001f)
+            assertEquals(max(6f, expected * 4f), c.maxScale, 0.0001f)
+            if (w == 2712f && right == 190f) assertTrue(c.defaultScale >= 2f)
             assertEquals(c.defaultView().scale, c.scale, 0.0001f)
             for (rect in geometry.grids.map { it.rect }) {
                 val a = c.worldToScreen(rect.left, rect.top)
                 val b = c.worldToScreen(rect.right, rect.bottom)
-                assertTrue(a.x >= left + c.defaultPaddingPx && a.y >= top + c.defaultPaddingPx)
-                assertTrue(b.x <= w - right - c.defaultPaddingPx && b.y <= h - bottom - c.defaultPaddingPx)
+                assertTrue(a.x >= left - 0.01f)
+                assertTrue(b.x <= w - right + 0.01f)
             }
             if (w > h) assertTrue(h - top - bottom >= 1220f * 0.75f)
         }
@@ -62,7 +132,7 @@ class CameraTransformTest {
             val center = c.worldToScreen(bounds.centerX, bounds.centerY)
             assertEquals(cx, center.x, 0.001f)
             assertEquals(cy, center.y, 0.001f)
-            assertEquals(min((2712f - left - right) / bounds.width, 1040f / bounds.height), c.scale, 0.001f)
+            assertEquals((2712f - left - right) / bounds.width, c.scale, 0.001f)
             val rect = WorldRect(100f, 200f, 600f, 600f)
             c.apply(c.fitTo(rect, 24f))
             val a = c.worldToScreen(rect.left, rect.top)
@@ -80,7 +150,8 @@ class CameraTransformTest {
         val c = CameraTransform(geometry.contentBounds, geometry.overviewBounds).apply {
             setInsets(0f, 540f, 0f, 420f)
             setViewport(1220f, 2712f)
-            apply(centerOn(650f, 450f, fitScale * 2f))
+            // The intermediate portrait viewport still has landscape insets and locks y.
+            apply(centerOn(650f, geometry.contentBounds.centerY, defaultScale * 2f))
         }
         val saved = c.snapshot()
         fun assertSnapshot() {
@@ -105,8 +176,8 @@ class CameraTransformTest {
         c.setInsets(0f, 540f, 0f, 420f)
         assertSnapshot()
         c.panBy(-1e6f, -1e6f)
-        assertEquals(c.margin, geometry.contentBounds.right * c.scale + c.offsetX, 0.001f)
-        assertEquals(c.margin, geometry.contentBounds.bottom * c.scale + c.offsetY, 0.001f)
+        assertEquals(1220f, geometry.contentBounds.right * c.scale + c.offsetX, 0.001f)
+        assertEquals(2712f - 420f, geometry.contentBounds.bottom * c.scale + c.offsetY, 0.001f)
     }
 
     @Test fun insetsCenterDefaultAndRoomTargetsInVisibleBand() {
@@ -118,8 +189,7 @@ class CameraTransformTest {
             val center = c.worldToScreen(bounds.centerX, bounds.centerY)
             assertEquals(width / 2, center.x, 0.001f)
             assertEquals((240f + height - 360f) / 2, center.y, 0.001f)
-            assertTrue(c.worldToScreen(bounds.left, bounds.top).y >= 240f - 0.01f)
-            assertTrue(c.worldToScreen(bounds.right, bounds.bottom).y <= height - 360f + 0.01f)
+            assertEquals(width / bounds.width, c.scale, 0.001f)
             assertEquals(min(width / bounds.width, (height - 600f) / bounds.height), c.fitScale, 0.001f)
             val target = c.centerOn(500f, 500f, 3f)
             c.apply(target)
@@ -142,8 +212,7 @@ class CameraTransformTest {
         }
         assertEquals(c.snapshot(), restored.snapshot())
         c.panBy(-1e6f, -1e6f)
-        // Insets change fitting, never the full-viewport pan bounds.
-        assertEquals(c.margin, bounds.bottom * c.scale + c.offsetY, 0.001f)
+        assertEquals(1080f - 300f, bounds.bottom * c.scale + c.offsetY, 0.001f)
     }
 
     @Test fun roundTripsWithReusableOutputsAtSeveralTransforms() {
@@ -164,6 +233,7 @@ class CameraTransformTest {
 
     @Test fun focalPointStaysFixedWithoutOffsetClamp() {
         val c = camera()
+        c.apply(c.centerOn(bounds.centerX, bounds.centerY, 3f))
         for (factor in listOf(0.8f, 3f, 6f, 0.5f)) {
             val before = c.screenToWorld(480f, 1000f)
             c.zoomBy(factor, 480f, 1000f)
@@ -174,7 +244,8 @@ class CameraTransformTest {
 
     @Test fun scaleAndOffsetsClampWithNonzeroContentOrigin() {
         val c = camera()
-        c.zoomBy(0.00001f, 540f, 1100f)
+        c.zoomBy(0.01f, 540f, 1100f)
+        assertEquals(min(c.width / bounds.width, c.height / bounds.height), c.minScale, 0f)
         assertEquals(c.minScale, c.scale, 0f)
         c.zoomBy(100000f, 540f, 1100f)
         assertEquals(c.maxScale, c.scale, 0f)
@@ -184,12 +255,18 @@ class CameraTransformTest {
                 c.set(s, 0f, 0f); c.panBy(dx, dy)
                 val left = bounds.left * s + c.offsetX; val right = bounds.right * s + c.offsetX
                 val top = bounds.top * s + c.offsetY; val bottom = bounds.bottom * s + c.offsetY
-                assertTrue(min(w, right) - max(0f, left) >= c.margin - 0.01f)
-                assertTrue(min(h, bottom) - max(0f, top) >= c.margin - 0.01f)
+                if (bounds.width * s <= w) {
+                    assertEquals(w / 2, (left + right) / 2, 0.001f)
+                } else if (dx > 0) assertEquals(0f, left, 0.001f)
+                else assertEquals(w, right, 0.001f)
+                if (bounds.height * s <= h) {
+                    assertEquals(h / 2, (top + bottom) / 2, 0.001f)
+                } else if (dy > 0) assertEquals(0f, top, 0.001f)
+                else assertEquals(h, bottom, 0.001f)
             }
         }
         val tiny = CameraTransform(WorldRect(0f, 0f, 10f, 10f)).apply { setViewport(1000f, 1000f) }
-        assertEquals(100f, tiny.maxScale, 0f)
+        assertEquals(400f, tiny.maxScale, 0f)
     }
 
     @Test fun fitTargetContainsRectWithoutMutatingCamera() {
@@ -226,11 +303,11 @@ class CameraTransformTest {
         val c = camera()
         c.panBy(70f, -50f)
         val before = c.snapshot()
-        val target = c.centerOn(300f, 500f, c.fitScale * 3f)
+        val target = c.centerOn(500f, 600f, 3f)
         assertEquals(before, c.snapshot())
-        assertEquals(c.fitScale * 3f, target.scale, 0f)
+        assertEquals(3f, target.scale, 0f)
         c.apply(target)
-        val screen = c.worldToScreen(300f, 500f)
+        val screen = c.worldToScreen(500f, 600f)
         assertEquals(c.width / 2, screen.x, 0.001f)
         assertEquals(c.height / 2, screen.y, 0.001f)
     }
@@ -250,8 +327,8 @@ class CameraTransformTest {
                 max(0f, bounds.left * c.scale + c.offsetX)
             val visibleHeight = min(c.height, bounds.bottom * c.scale + c.offsetY) -
                 max(0f, bounds.top * c.scale + c.offsetY)
-            assertEquals(c.margin, visibleWidth, 0.001f)
-            assertEquals(c.margin, visibleHeight, 0.001f)
+            assertEquals(c.width, visibleWidth, 0.001f)
+            assertEquals(c.height, visibleHeight, 0.001f)
             val screen = c.worldToScreen(position, position)
             assertNotEquals(c.width / 2, screen.x, 0.001f)
             assertNotEquals(c.height / 2, screen.y, 0.001f)

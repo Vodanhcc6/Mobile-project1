@@ -11,7 +11,10 @@ class CameraTransform(
     val contentBounds: WorldRect,
     val overviewBounds: WorldRect = contentBounds,
     val defaultPaddingPx: Float = 0f,
+    val overscrollPx: Float = 0f,
 ) {
+    init { require(overscrollPx >= 0f && overscrollPx.isFinite()) }
+
     var scale = 1f; private set
     var offsetX = 0f; private set
     var offsetY = 0f; private set
@@ -27,9 +30,12 @@ class CameraTransform(
     private val visibleCenterY: Float get() = topInset + visibleHeight / 2
     val fitScale: Float get() = if (width > 0 && height > 0)
         min(visibleWidth / overviewBounds.width, visibleHeight / overviewBounds.height) else 1f
-    val minScale: Float get() = fitScale * 0.8f
-    val maxScale: Float get() = max(6f, fitScale)
-    val margin: Float get() = min(width, height) * 0.25f
+    private val fitWidthScale: Float get() = if (width > 0 && height > 0)
+        max(1f, visibleWidth - 2 * defaultPaddingPx) / overviewBounds.width else 1f
+    val defaultScale: Float get() = fitWidthScale.coerceIn(minScale, maxScale)
+    val minScale: Float get() = if (width > 0 && height > 0)
+        min(visibleWidth / contentBounds.width, visibleHeight / contentBounds.height) else 1f
+    val maxScale: Float get() = max(6f, fitWidthScale * 4f)
 
     fun screenToWorld(x: Float, y: Float, out: FloatArray) {
         out[0] = (x - offsetX) / scale; out[1] = (y - offsetY) / scale
@@ -93,19 +99,21 @@ class CameraTransform(
         return CameraTarget(s, clampX(visibleCenterX - worldX * s, s),
             clampY(visibleCenterY - worldY * s, s))
     }
-    fun defaultView(): CameraTarget = fitTo(overviewBounds, paddingPx = defaultPaddingPx)
+    fun defaultView(): CameraTarget = centerOn(overviewBounds.centerX, overviewBounds.centerY, defaultScale)
     fun snapshot() = CameraSnapshot((visibleCenterX - offsetX) / scale,
-        (visibleCenterY - offsetY) / scale, scale / fitScale)
+        (visibleCenterY - offsetY) / scale, scale / defaultScale)
     fun restore(snapshot: CameraSnapshot) {
-        val s = (snapshot.relScale * fitScale).coerceIn(minScale, maxScale)
+        val s = (snapshot.relScale * defaultScale).coerceIn(minScale, maxScale)
         set(s, visibleCenterX - snapshot.centerWorldX * s, visibleCenterY - snapshot.centerWorldY * s)
     }
 
-    private fun clampX(x: Float, s: Float): Float = clampAxis(x, width, contentBounds.left, contentBounds.right, s)
-    private fun clampY(y: Float, s: Float): Float = clampAxis(y, height, contentBounds.top, contentBounds.bottom, s)
-    private fun clampAxis(offset: Float, viewport: Float, start: Float, end: Float, s: Float): Float {
-        // Extremely thin content cannot expose a full margin: keep all of that axis visible.
-        val visible = min(margin, (end - start) * s)
-        return offset.coerceIn(visible - end * s, viewport - visible - start * s)
+    private fun clampX(x: Float, s: Float): Float =
+        clampAxis(x, leftInset, visibleWidth, contentBounds.left, contentBounds.right, s)
+    private fun clampY(y: Float, s: Float): Float =
+        clampAxis(y, topInset, visibleHeight, contentBounds.top, contentBounds.bottom, s)
+    private fun clampAxis(offset: Float, a: Float, length: Float, start: Float, end: Float, s: Float): Float {
+        val size = (end - start) * s
+        return if (size + 2 * overscrollPx <= length) a + (length - size) / 2 - start * s
+        else offset.coerceIn(a + length - overscrollPx - end * s, a + overscrollPx - start * s)
     }
 }
