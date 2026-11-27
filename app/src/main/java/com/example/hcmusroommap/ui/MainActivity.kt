@@ -1,5 +1,7 @@
 ﻿package com.example.hcmusroommap.ui
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -33,6 +35,7 @@ import com.example.hcmusroommap.state.MapState
 import com.example.hcmusroommap.state.MapViewModel
 import com.example.hcmusroommap.state.SheetSummary
 import com.example.hcmusroommap.ui.sheet.SelectedRoomAdapter
+import com.example.hcmusroommap.ui.sheet.SheetMetrics
 import com.example.hcmusroommap.ui.sheet.SelectedRoomRow
 import com.example.hcmusroommap.ui.legend.LegendSwatchView
 import com.example.hcmusroommap.ui.map.CampusMapView
@@ -65,6 +68,9 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
     private var filterSheet: FilterSheet? = null
     private var syncingSearch = false
     private var previousState: MapState? = null
+    private var sheetHeaderBound = false
+    private var mapInsetTop = -1
+    private var mapInsetBottom = -1
     private var navigationInset = 0
     private var imeVisible = false
     private val searchBack = object : OnBackPressedCallback(false) {
@@ -282,6 +288,10 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         val campus = viewModel.repository.campus
         val summary = SheetSummary.from(state, campus, labels)
         val showSummary = binding.sidePanel == null || state.sheetExpanded
+        val headerChanged = !sheetHeaderBound || binding.sheetSummary.text != summary.text ||
+            binding.sheetSlot.text != binding.slotText.text ||
+            binding.sheetSlot.isVisible != (showSummary && summary.showSlot) ||
+            binding.bookSelected.isVisible != (showSummary && summary.canBook)
         binding.sheetSummary.isVisible = showSummary
         binding.sheetSummary.text = summary.text
         binding.sheetSlot.isVisible = showSummary && summary.showSlot
@@ -290,7 +300,6 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         binding.sheetScroll.isVisible = showSummary
         if (previousState?.sheetExpanded != state.sheetExpanded) {
             sheet?.state = if (state.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
-            sizeOverlays()
         }
         binding.selectedHeading.isVisible = state.selectedIds.isNotEmpty()
         selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
@@ -315,6 +324,13 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
                 for (floor in building.floors downTo 1) {
                     val rooms = building.rooms.filter { it.floor == floor }
                     val row = com.google.android.material.button.MaterialButton(this).apply {
+                        val density = resources.displayMetrics.density
+                        strokeWidth = (1f * density).toInt()
+                        strokeColor = ColorStateList.valueOf(getColor(R.color.brand_outline))
+                        backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                        setTextColor(getColor(R.color.map_text))
+                        cornerRadius = (14f * density).toInt()
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
                         text = getString(R.string.floor_summary, floor, rooms.count { state.statusMap[it.id] == RoomStatus.FREE }, rooms.size)
                         building.floorNames[floor]?.let { text = getString(R.string.named_floor_summary, text, it) }
                         setOnClickListener { binding.campusMap.animateToFloor(id, floor) }
@@ -323,6 +339,8 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
                 }
             }
         }
+        sheetHeaderBound = true
+        if (headerChanged || previousState?.sheetExpanded != state.sheetExpanded) sizeOverlays()
     }
 
     private fun buildLegend() {
@@ -331,7 +349,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         resources.getStringArray(R.array.legend_labels).forEachIndexed { index, label ->
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
             row.addView(LegendSwatchView(this, index, paints), LinearLayout.LayoutParams((40 * density).toInt(), (38 * density).toInt()))
-            row.addView(TextView(this).apply { text = label; textSize = 12f },
+            row.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(getColor(R.color.map_text)) },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             binding.legendRows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
@@ -382,20 +400,28 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         }
         val sheet = sheet ?: return
         val bottomSheet = binding.bottomSheet ?: return
+        if (!sheetHeaderBound) return
         val sheetHeight = (h * 0.60f).toInt().coerceAtLeast(1)
-        val peek = ((104 * density).toInt() + navigationInset).coerceAtMost(sheetHeight)
-        sheet.maxHeight = sheetHeight
-        sheet.expandedOffset = root.height - sheetHeight
+        val header = binding.sheetHeader
+        if (header.layoutParams.height != LinearLayout.LayoutParams.WRAP_CONTENT)
+            header.layoutParams = header.layoutParams.apply { this.height = LinearLayout.LayoutParams.WRAP_CONTENT }
+        header.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val peek = SheetMetrics.peek(header.measuredHeight, navigationInset, sheetHeight)
+        if (sheet.maxHeight != sheetHeight) sheet.maxHeight = sheetHeight
+        val expandedOffset = root.height - sheetHeight
+        if (sheet.expandedOffset != expandedOffset) sheet.expandedOffset = expandedOffset
         // Any nested-scroll half stop coincides with the single expanded position.
-        sheet.halfExpandedRatio = sheetHeight.toFloat() / root.height
-        sheet.peekHeight = peek
+        val halfExpandedRatio = sheetHeight.toFloat() / root.height
+        if (sheet.halfExpandedRatio != halfExpandedRatio) sheet.halfExpandedRatio = halfExpandedRatio
+        if (sheet.peekHeight != peek) sheet.peekHeight = peek
         if (bottomSheet.layoutParams.height != sheetHeight) {
             bottomSheet.layoutParams = bottomSheet.layoutParams.apply { this.height = sheetHeight }
         }
-        val headerHeight = (peek - navigationInset).coerceAtLeast(1)
-        if (binding.sheetHeader.layoutParams.height != headerHeight)
-            binding.sheetHeader.layoutParams = binding.sheetHeader.layoutParams.apply { this.height = headerHeight }
-        binding.campusMap.setInsets(top.toFloat(), peek.toFloat())
+        if (mapInsetTop != top || mapInsetBottom != peek) {
+            mapInsetTop = top; mapInsetBottom = peek
+            binding.campusMap.setInsets(top.toFloat(), peek.toFloat())
+        }
         binding.emptyCard.translationY = (top - peek) / 2f
     }
 

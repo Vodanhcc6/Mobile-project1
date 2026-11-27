@@ -17,18 +17,24 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
         android:layout_marginVertical="8dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="4dp">
+        app:cardCornerRadius="20dp"
+        app:cardElevation="3dp"
+        app:strokeWidth="0dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="8dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal">
                 <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/searchLayout"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:hint="@string/search_code"
-                app:endIconMode="clear_text">
+                app:endIconMode="clear_text"
+                app:boxCornerRadiusTopStart="14dp"
+                app:boxCornerRadiusTopEnd="14dp"
+                app:boxCornerRadiusBottomStart="14dp"
+                app:boxCornerRadiusBottomEnd="14dp"
+                app:startIconDrawable="@drawable/ic_search">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/searchField"
                     android:layout_width="match_parent"
@@ -41,7 +47,7 @@
             </com.google.android.material.textfield.TextInputLayout>
                 <com.google.android.material.button.MaterialButton
                 android:id="@+id/filterButton"
-                style="?attr/borderlessButtonStyle"
+                style="@style/Widget.Material3.Button.IconButton"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:minWidth="48dp"
@@ -65,18 +71,22 @@
                 android:maxLines="2"
                 android:ellipsize="end"
                 android:paddingVertical="4dp"
-                android:textSize="13sp" />
+                android:textSize="14sp"
+                android:drawableStart="@drawable/ic_calendar"
+                android:drawablePadding="8dp"
+                android:drawableTint="@color/brand_primary"
+                android:textColor="@color/map_text" />
                 <com.google.android.material.button.MaterialButton
                 android:id="@+id/currentSlot"
-                style="?attr/borderlessButtonStyle"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp"
+                android:layout_height="40dp"
                 android:minWidth="0dp"
                 android:paddingHorizontal="8dp"
                 android:text="@string/current_slot" />
                 <com.google.android.material.button.MaterialButton
                 android:id="@+id/legendToggle"
-                style="?attr/borderlessButtonStyle"
+                style="@style/Widget.Material3.Button.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:minWidth="48dp"
@@ -108,8 +118,9 @@
         android:layout_marginTop="80dp"
         android:layout_marginEnd="12dp"
         android:visibility="gone"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="8dp">
+        app:cardCornerRadius="16dp"
+        app:cardElevation="6dp"
+        app:strokeWidth="0dp">
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -122,19 +133,62 @@
                 android:padding="8dp" />
         </ScrollView>
     </com.google.android.material.card.MaterialCardView>
-    <com.google.android.material.card.MaterialCardView android:id="@+id/emptyCard" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:layout_margin="24dp" android:visibility="gone" app:cardCornerRadius="12dp" app:cardElevation="6dp">
+    <com.google.android.material.card.MaterialCardView android:id="@+id/emptyCard" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:layout_margin="24dp" android:visibility="gone" app:cardCornerRadius="16dp" app:cardElevation="6dp" app:strokeWidth="0dp">
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/no_matches" />
             <com.google.android.material.button.MaterialButton android:id="@+id/emptyClear" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear_filters" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-    <FrameLayout android:id="@+id/bottomSheet" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface" android:elevation="10dp" app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior" app:behavior_peekHeight="104dp" app:behavior_hideable="false" app:behavior_fitToContents="false" app:gestureInsetBottomIgnored="true" app:paddingBottomSystemWindowInsets="false" app:paddingTopSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false">
+    <FrameLayout android:id="@+id/bottomSheet" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_sheet" android:elevation="12dp" app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior" app:behavior_peekHeight="104dp" app:behavior_hideable="false" app:behavior_fitToContents="false" app:gestureInsetBottomIgnored="true" app:paddingBottomSystemWindowInsets="false" app:paddingTopSystemWindowInsets="false" app:paddingLeftSystemWindowInsets="false" app:paddingRightSystemWindowInsets="false">
         <LinearLayout android:id="@+id/sheetContent" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
-        <LinearLayout android:id="@+id/sheetHeader" android:layout_width="match_parent" android:layout_height="104dp" android:orientation="vertical" android:paddingHorizontal="12dp" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:contentDescription="@string/toggle_sheet">
-            <View android:layout_width="32dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:background="@color/map_border" />
-            <TextView android:id="@+id/sheetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:paddingTop="2dp" />
-            <TextView android:id="@+id/sheetSlot" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/bookSelected" android:layout_width="wrap_content" android:layout_height="48dp" android:text="@string/book_mock" android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/sheetHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="8dp"
+            android:background="?attr/selectableItemBackground"
+            android:contentDescription="@string/toggle_sheet">
+            <View
+                android:layout_width="36dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_handle" />
+            <TextView
+                android:id="@+id/sheetSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:paddingTop="8dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingVertical="6dp">
+                <TextView
+                    android:id="@+id/sheetSlot"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textSize="13sp"
+                    android:textColor="@color/text_secondary" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/bookSelected"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    app:cornerRadius="14dp"
+                    android:text="@string/book_mock"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
         <androidx.core.widget.NestedScrollView android:id="@+id/sheetScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">

@@ -5,5 +5,22 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowBackground">@color/map_background</item>
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+        <item name="colorPrimaryContainer">@color/brand_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/brand_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/brand_on_secondary_container</item>
+        <item name="colorOutline">@color/brand_outline</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.HcmusRoomMap.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.HcmusRoomMap.Large</item>
+    </style>
+    <style name="ShapeAppearance.HcmusRoomMap.Medium" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">14dp</item>
+    </style>
+    <style name="ShapeAppearance.HcmusRoomMap.Large" parent="ShapeAppearance.Material3.Corner.Large">
+        <item name="cornerSize">20dp</item>
     </style>
 </resources>

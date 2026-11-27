@@ -26,7 +26,7 @@
 |---|---|---|
 | 50–250 đối tượng (rubric: 150–250), có phân khu, lối đi, nhãn | ~180 phòng / 7 khối. Đường nội bộ giữa các tòa là lối đi. Nhãn tòa + nhãn tầng. | AC-01, 02 |
 | ≥ 3 trạng thái trực quan | Trống / Đã đặt / Của tôi / Không khả dụng + overlay Đang chọn | AC-03 |
-| Pan có giới hạn | Clamp offset, luôn giữ ≥ 25% sơ đồ trong viewport | AC-04 |
+| Pan có giới hạn | Kiểu sơ đồ ghế rạp: mép sơ đồ dừng ở mép vùng nhìn thấy (+16dp), trục nhỏ hơn màn hình thì khóa ở giữa | AC-04 |
 | Pinch-zoom quanh tâm 2 ngón, có min/max | Công thức focal zoom (§4.2), scale ∈ [fitScale·0.8, 6] | AC-05 |
 | Hit-test đúng sau Pan/Zoom, gần biên | screen→world + tra cứu theo tòa/tầng/cột + dung sai 6dp | AC-06, 07 |
 | Legend | Nút "Chú thích" nổi, thu gọn/mở rộng, ≤ 30% chiều rộng | AC-10 |
@@ -71,16 +71,18 @@ Bố cục theo **sơ đồ chính thức cơ sở 1** (người dùng cung cấ
 
 | Trạng thái | Fill | Viền | Ký hiệu |
 |---|---|---|---|
-| Trống | xanh lá nhạt | xám mảnh | — |
-| Đã đặt / đang sử dụng | đỏ cam | — | chấm tròn |
-| Của tôi (tôi đã đặt mẫu) | tím | — | ★ |
-| Không khả dụng (bảo trì) | xám 40% alpha | — | gạch chéo (hatch) |
-| **Đang chọn** (overlay) | giữ fill gốc | **xanh dương đậm 3dp** | ✓ góc phải |
+| Trống | xanh mint `#DCF5E3` | xanh lá mảnh | — |
+| Đã đặt / đang sử dụng | cam san hô `#F7B9A8` | — | chấm tròn đỏ cam |
+| Của tôi (tôi đã đặt mẫu) | tím `#8B5CF6`, chữ trắng | — | ★ trắng |
+| Không khả dụng (bảo trì) | xám rất nhạt | xám mảnh | gạch chéo (hatch) |
+| **Đang chọn** (overlay) | **tô kín xanh thương hiệu `#1D4ED8`**, chữ trắng | xanh đậm 2dp | ✓ trắng góc phải |
 | Bị lọc ra (overlay) | toàn ô alpha 20% | — | — |
 
 Loại phòng phân biệt bằng **hình dạng/icon**: Lý thuyết là ô vuông, Lab/Phòng máy là ô bo góc có icon màn hình (hiện khi zoom ≥ 1.5), Thư viện có icon sách, Hội trường là ô rộng.
 
-**Màu tòa (heat)** theo tỷ lệ `đã dùng / tổng`: < 40% xanh, 40–70% vàng, 70–90% cam, ≥ 90% đỏ. Header tòa luôn hiện badge **`x/y`**: x = số phòng Đã đặt + Của tôi trong khung giờ đang chọn, y = tổng số phòng của tòa.
+Phong cách tham khảo sơ đồ chọn ghế rạp/concert: nền xám nhạt, mỗi tòa là thẻ trắng bo góc có bóng mờ, ô phòng bo góc có khe hở như ghế, một màu nhấn duy nhất cho phòng đang chọn.
+
+**Màu tòa (heat)** theo tỷ lệ `đã dùng / tổng`: < 40% xanh, 40–70% vàng, 70–90% cam, ≥ 90% đỏ (header tô nhạt theo màu heat, badge dạng viên thuốc màu đặc). Header tòa luôn hiện badge **`x/y`**: x = số phòng Đã đặt + Của tôi trong khung giờ đang chọn, y = tổng số phòng của tòa.
 
 ### 2.3 Bố cục Canvas chính
 
@@ -211,12 +213,14 @@ o' = f − (f − o) · (s' / s)
 ```
 Pan đồng thời: `o' += Δfocal`.
 
-### 4.3 Giới hạn Pan
-Gọi `W` là kích thước world sau scale (`worldSize · s`), `V` là viewport, `m = 0.25 · min(Vw, Vh)` là phần sơ đồ tối thiểu luôn phải còn trên màn hình:
+### 4.3 Giới hạn Pan (kiểu sơ đồ ghế rạp)
+Gọi vùng nhìn thấy trên một trục là `[a, a + L]` (đã trừ thanh trên, Bottom Sheet hoặc panel bên), nội dung là `[start, end]` theo world, `S = (end − start) · s`, `p = 16dp` là phần vượt mép cho phép:
 ```
-ox ∈ [m − W.w, V.w − m],  oy ∈ [m − W.h, V.h − m]
+nếu S + 2p ≤ L:  o = a + (L − S)/2 − start·s          (nội dung nhỏ hơn màn hình: căn giữa, khóa trục)
+ngược lại:       o ∈ [a + L − p − end·s,  a + p − start·s]   (mép nội dung không đi quá mép vùng nhìn thấy)
 ```
-`sMin = fitScale · 0.8`, `sMax = 6.0`, trong đó `fitScale = min(Vw/worldW, Vh/worldH)`. Tính lại khi xoay màn hình.
+Zoom: `sDefault = (Lw − 2·pad) / overviewW` (vừa chiều ngang, giống app đặt vé: kéo dọc để xem tiếp), `sMin = min(Lw/contentW, Lh/contentH)` (thấy toàn bộ khuôn viên, không nhỏ hơn), `sMax = max(6, 4·sDefault)`.
+Khi xoay màn hình: lưu tâm world + `s / sDefault`, khôi phục theo `sDefault` mới, nên ở màn ngang sơ đồ tự to ra cho vừa bề ngang.
 
 ### 4.4 Hit-testing
 1. `p = (tap − o) / s`.
@@ -275,7 +279,7 @@ Chi tiết từng task (ngày theo lịch mới ở bảng trên):
 - **AC-03** Given khung giờ có đủ các loại booking, Then thấy rõ ≥ 4 trạng thái (Trống, Đã đặt, Của tôi, Không khả dụng) + overlay Đang chọn. Phân biệt được cả khi chụp ảnh grayscale (nhờ ký hiệu/hatch/viền).
 
 ### B. Tương tác & tọa độ (rubric 2 – 25%)
-- **AC-04** When kéo một ngón liên tục về một hướng, Then sơ đồ dừng lại khi chỉ còn khoảng 25% hiển thị, không biến mất hoàn toàn. Đúng ở mọi mức zoom và cả hai hướng màn hình.
+- **AC-04** When kéo một ngón liên tục về một hướng, Then mép sơ đồ dừng sát mép vùng nhìn thấy (vượt tối đa 16dp), không để lộ khoảng trắng lớn. Trục nào sơ đồ nhỏ hơn màn hình thì sơ đồ nằm giữa và không kéo được. Đúng ở mọi mức zoom và cả hai hướng màn hình; xoay ngang thì sơ đồ tự phóng cho vừa bề ngang.
 - **AC-05** When pinch quanh phòng E401, Then E401 vẫn nằm dưới tâm hai ngón trong suốt thao tác (lệch ≤ 1 ô). Scale dừng ở min/max, không nhảy giật.
 - **AC-06** Given đã pan + zoom ×3, When tap tâm ô I62, Then đúng I62 được chọn.
 - **AC-07** Given zoom ×1 và ×4, When tap cách mép ô ≤ 6dp (trong khe), Then chọn ô gần nhất. Tap giữa đường nội bộ thì không chọn gì.

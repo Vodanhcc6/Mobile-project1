@@ -21,7 +21,7 @@ class LegendSwatchView private constructor(
 
     constructor(context: Context, kind: Int, paints: MapPaints) : this(context, null, kind, paints)
 
-    private val rect = RectF(4f, 7f, 36f, 31f)
+    private val rect = RectF(5f, 8f, 35f, 30f)
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.save()
@@ -29,15 +29,14 @@ class LegendSwatchView private constructor(
         when {
             kind < 4 -> paints.drawCell(canvas, rect, RoomStatus.entries[kind], RoomType.LECTURE)
             kind == 4 -> {
-                paints.drawCell(canvas, rect, RoomStatus.FREE, RoomType.LECTURE)
-                paints.drawSelection(canvas, rect, width / 40f)
+                paints.drawSelection(canvas, rect, width / 40f, paints.cornerRadius(RoomType.LECTURE))
             }
             kind == 5 -> {
                 canvas.saveLayerAlpha(rect, 51)
                 paints.drawCell(canvas, rect, RoomStatus.FREE, RoomType.LECTURE)
                 canvas.restore()
             }
-            kind < 10 -> canvas.drawRect(rect, paints.heat[kind - 6])
+            kind < 10 -> canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paints.badgeFill[kind - 6])
             kind == 14 -> paints.drawStairs(canvas, rect.centerX(), rect.centerY())
             kind == 15 -> paints.drawTrees(canvas, rect)
             else -> {

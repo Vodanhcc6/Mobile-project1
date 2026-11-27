@@ -1,5 +1,6 @@
 package com.example.hcmusroommap.ui.sheet
 
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -30,11 +31,11 @@ class SelectedRoomAdapter(private val locate: (String) -> Unit, private val remo
             isFocusable = true
         }
         val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val description = TextView(context).apply { textSize = 14f; setPadding(0, 12, 0, 12) }
-        val hidden = TextView(context).apply { setText(R.string.hidden_by_filter); textSize = 12f }
+        val description = TextView(context).apply { textSize = 15f; setTextColor(context.getColor(R.color.map_text)); setPadding(0, 12, 0, 12) }
+        val hidden = TextView(context).apply { setText(R.string.hidden_by_filter); textSize = 12f; setTextColor(context.getColor(R.color.text_secondary)) }
         texts.addView(description); texts.addView(hidden)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val remove = MaterialButton(context).apply { setText(R.string.remove_symbol) }
+        val remove = MaterialButton(ContextThemeWrapper(context, com.google.android.material.R.style.Widget_Material3_Button_IconButton)).apply { setText(R.string.remove_symbol) }
         row.addView(remove, LinearLayout.LayoutParams((56 * context.resources.displayMetrics.density).toInt(),
             (48 * context.resources.displayMetrics.density).toInt()))
         return Holder(row, description, hidden, remove)
