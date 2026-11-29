@@ -12,5 +12,6 @@ captures/
 *.aab
 .kotlin/
 /config/
-.codex/result-*.md
+/.codex/
+/docs/
 De_thi_giua_ky_*.pdf

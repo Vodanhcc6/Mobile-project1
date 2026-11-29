@@ -236,15 +236,15 @@ Thứ tự trong video: tổng quan và chú thích màu → pan tới biên →
 
 | Agent | Vai trò |
 |---|---|
-| Claude Code (Anthropic) | Lập kế hoạch (`docs/PLAN.md`: quyết định thiết kế, công thức, task list, acceptance criteria), viết brief cho từng đợt việc, review diff, chạy build/test/lint, cài APK lên điện thoại, viết README |
+| Claude Code (Anthropic) | Lập kế hoạch (quyết định thiết kế, công thức, task list, acceptance criteria), viết brief cho từng đợt việc, review diff, chạy build/test/lint, cài APK lên điện thoại, viết README |
 | OpenAI Codex CLI (`codex exec`) | Viết toàn bộ code Kotlin, XML và unit test theo từng brief |
 | Bản thân sinh viên | Đưa ra yêu cầu sản phẩm, thiết kế bố cục sơ đồ khuôn viên và đưa hình ảnh cho AI dựng, kiểm tra bản build trên điện thoại và phản hồi |
 
-Mỗi đợt việc có một brief trong `.codex/brief-*.md`. Brief nói rõ phạm vi được sửa, những gì không được làm hỏng, và lệnh kiểm tra cần chạy. Khi review hoặc thử trên máy thật thấy lỗi, Claude viết thêm `.codex/followup-*.md` cho Codex sửa. Codex không được commit.
+Mỗi đợt việc có một brief giao cho Codex. Brief nói rõ phạm vi được sửa, những gì không được làm hỏng, và lệnh kiểm tra cần chạy. Khi review hoặc thử trên máy thật thấy lỗi, Claude viết thêm follow-up cho Codex sửa. Codex không được commit. Bản kế hoạch (`docs/PLAN.md`), các brief và follow-up (`.codex/`) không nằm trong bản nộp cuối, xem lại được trong lịch sử Git tại commit `1d3ecfd`.
 
 ### Phần sinh viên tự quyết định và điều chỉnh
 
-Ý tưởng sản phẩm. Trước khi lập kế hoạch, tôi đưa ra các yêu cầu sau: màn hình chính hiện cả khuôn viên, mỗi tòa vẽ theo từng tầng; bấm vào một tòa thì thấy phòng chia theo tầng giống app đặt vé; chọn ngày và tiết ngay trên màn hình chính để sơ đồ đổi màu theo. Claude đưa các yêu cầu này vào các quyết định D2–D4 của `docs/PLAN.md`. Kế hoạch chọn Focus mode ngay trên Canvas chính thay cho một màn hình chi tiết tòa riêng, vì như vậy hit-test, bộ lọc và Bottom Sheet chỉ phải làm đúng ở một chỗ.
+Ý tưởng sản phẩm. Trước khi lập kế hoạch, tôi đưa ra các yêu cầu sau: màn hình chính hiện cả khuôn viên, mỗi tòa vẽ theo từng tầng; bấm vào một tòa thì thấy phòng chia theo tầng giống app đặt vé; chọn ngày và tiết ngay trên màn hình chính để sơ đồ đổi màu theo. Claude đưa các yêu cầu này vào các quyết định D2–D4 của bản kế hoạch. Kế hoạch chọn Focus mode ngay trên Canvas chính thay cho một màn hình chi tiết tòa riêng, vì như vậy hit-test, bộ lọc và Bottom Sheet chỉ phải làm đúng ở một chỗ.
 
 Thiết kế sơ đồ. Bản đầu tiên do agent tự ước lượng (180 phòng, vị trí các tòa không đúng thực tế). Sau đó tôi tự thiết kế bố cục sơ đồ dựa trên sơ đồ chính thức của cơ sở 1 (227 Nguyễn Văn Cừ), rồi đưa hình ảnh thiết kế cho AI dựng lại thành dữ liệu `campus.json` và hình vẽ trên Canvas (đợt D4a). Tọa độ, kích thước ô và khoảng cách cụ thể do AI tính. Tôi yêu cầu tòa I có cầu thang ở giữa hai dãy phòng. Sau khi xem bản dựng trên điện thoại, tôi báo GD1 và GD2 ngoài thực tế mỗi giảng đường chỉ là một phòng lớn, không chia tầng (follow-up D4a-2).
 
