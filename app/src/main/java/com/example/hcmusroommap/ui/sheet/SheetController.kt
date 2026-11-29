@@ -29,6 +29,7 @@ class SheetController(
     private val labels: MapLabels,
     private val sizeLegend: (Int, Int, Int, Int, Int) -> Unit,
     private val resetButton: ResetButtonController,
+    private val onPanelExpandedChanged: (Boolean) -> Unit,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
     private var sheet: BottomSheetBehavior<FrameLayout>? = null
@@ -87,19 +88,23 @@ class SheetController(
     fun render(state: MapState) {
         val campus = viewModel.repository.campus
         val summary = SheetSummary.from(state, campus, labels)
-        val showSummary = binding.sidePanel == null || state.sheetExpanded
         val headerChanged = !sheetHeaderBound || binding.sheetSummary.text != summary.text ||
             binding.sheetSlot.text != binding.slotText.text ||
-            binding.sheetSlot.isVisible != (showSummary && summary.showSlot) ||
-            binding.bookSelected.isVisible != (showSummary && summary.canBook)
-        binding.sheetSummary.isVisible = showSummary
+            binding.sheetSlot.isVisible != summary.showSlot ||
+            binding.bookSelected.isVisible != summary.canBook
+        binding.sheetSummary.isVisible = true
         binding.sheetSummary.text = summary.text
-        binding.sheetSlot.isVisible = showSummary && summary.showSlot
+        binding.sheetSlot.isVisible = summary.showSlot
         binding.sheetSlot.text = binding.slotText.text
-        binding.bookSelected.isVisible = showSummary && summary.canBook
-        binding.sheetScroll.isVisible = showSummary
+        binding.bookSelected.isVisible = summary.canBook
+        binding.sheetScroll.isVisible = binding.sidePanel == null || state.sheetExpanded
+        onPanelExpandedChanged(state.sheetExpanded)
         if (previousState?.sheetExpanded != state.sheetExpanded) {
             sheet?.state = if (state.sheetExpanded) BottomSheetBehavior.STATE_EXPANDED else BottomSheetBehavior.STATE_COLLAPSED
+            if (binding.sidePanel != null) {
+                binding.sheetSummary.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
+                    if (state.sheetExpanded) R.drawable.ic_collapse else R.drawable.ic_expand, 0)
+            }
         }
         binding.selectedHeading.isVisible = state.selectedIds.isNotEmpty()
         selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
@@ -149,30 +154,32 @@ class SheetController(
         val root = binding.root
         val w = root.width - root.paddingLeft - root.paddingRight
         val h = root.height - root.paddingTop - root.paddingBottom
-        if (w <= 0 || h <= 0 || binding.topStrip.height == 0) return
+        val panel = binding.sidePanel
+        if (w <= 0 || h <= 0 || (panel == null && binding.topStrip.height == 0)) return
         val density = activity.resources.displayMetrics.density
         val margin = (12 * density).toInt()
         val fabW = binding.resetView.measuredWidth
         val fabH = binding.resetView.measuredHeight
-        val panel = binding.sidePanel
-        val top = binding.topStrip.bottom - root.paddingTop + if (panel == null) margin else 0
-        val panelWidth = if (panel == null) 0 else if (viewModel.state.value.sheetExpanded)
-            (w * 0.36f).toInt().coerceIn((280 * density).toInt(), (420 * density).toInt())
-            else (56 * density).toInt()
-        sizeLegend(w, h, top, panelWidth, margin)
+        val top = if (panel == null) binding.topStrip.bottom - root.paddingTop + margin else 0
+        val panelWidth = if (panel == null) 0 else SheetMetrics.sideColumnWidth(w, density)
+        if (panel == null) sizeLegend(w, h, top, panelWidth, margin)
         val chip = binding.backChip.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-        if (chip.topMargin != top) { chip.topMargin = top; binding.backChip.layoutParams = chip }
+        val chipTop = if (panel == null) top else margin
+        if (chip.topMargin != chipTop) { chip.topMargin = chipTop; binding.backChip.layoutParams = chip }
         if (panel != null) {
+            val bodyVisible = viewModel.state.value.sheetExpanded || binding.legendCard.isVisible
+            binding.panelBody?.let { if (it.isVisible != bodyVisible) it.isVisible = bodyVisible }
             val panelParams = panel.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-            val panelHeight = (h - top).coerceAtLeast(1)
+            val panelHeight = if (bodyVisible) h else LinearLayout.LayoutParams.WRAP_CONTENT
             if (panelParams.width != panelWidth || panelParams.height != panelHeight || panelParams.topMargin != top) {
                 panelParams.width = panelWidth; panelParams.height = panelHeight; panelParams.topMargin = top
                 panel.layoutParams = panelParams
             }
-            val expanded = viewModel.state.value.sheetExpanded
-            val headerHeight = if (expanded) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT
-            if (binding.sheetHeader.layoutParams.height != headerHeight)
-                binding.sheetHeader.layoutParams = binding.sheetHeader.layoutParams.apply { this.height = headerHeight }
+            val contentHeight = if (bodyVisible) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT
+            if (binding.sheetContent.layoutParams.height != contentHeight)
+                binding.sheetContent.layoutParams = binding.sheetContent.layoutParams.apply { height = contentHeight }
+            if (binding.sheetHeader.layoutParams.height != LinearLayout.LayoutParams.WRAP_CONTENT)
+                binding.sheetHeader.layoutParams = binding.sheetHeader.layoutParams.apply { height = LinearLayout.LayoutParams.WRAP_CONTENT }
             val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
             binding.campusMap.setInsets(if (rtl) panelWidth.toFloat() else 0f, top.toFloat(),
                 if (rtl) 0f else panelWidth.toFloat(), navigationInset.toFloat())

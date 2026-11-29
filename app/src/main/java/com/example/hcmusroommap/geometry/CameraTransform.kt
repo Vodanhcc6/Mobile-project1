@@ -30,12 +30,13 @@ class CameraTransform(
     private val visibleCenterY: Float get() = topInset + visibleHeight / 2
     val fitScale: Float get() = if (width > 0 && height > 0)
         min(visibleWidth / overviewBounds.width, visibleHeight / overviewBounds.height) else 1f
-    private val fitWidthScale: Float get() = if (width > 0 && height > 0)
-        max(1f, visibleWidth - 2 * defaultPaddingPx) / overviewBounds.width else 1f
-    val defaultScale: Float get() = fitWidthScale.coerceIn(minScale, maxScale)
+    private val rawContainScale: Float get() = if (width > 0 && height > 0)
+        min(max(1f, visibleWidth - 2 * defaultPaddingPx) / overviewBounds.width,
+            max(1f, visibleHeight - 2 * defaultPaddingPx) / overviewBounds.height) else 1f
+    val defaultScale: Float get() = rawContainScale.coerceIn(minScale, maxScale)
     val minScale: Float get() = if (width > 0 && height > 0)
         min(visibleWidth / contentBounds.width, visibleHeight / contentBounds.height) else 1f
-    val maxScale: Float get() = max(6f, fitWidthScale * 4f)
+    val maxScale: Float get() = max(6f, rawContainScale * 4f)
 
     fun screenToWorld(x: Float, y: Float, out: FloatArray) {
         out[0] = (x - offsetX) / scale; out[1] = (y - offsetY) / scale

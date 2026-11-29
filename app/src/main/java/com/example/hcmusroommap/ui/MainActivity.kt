@@ -70,11 +70,14 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         binding.campusMap.listener = this
         binding.campusMap.setCampus(CampusGeometry(viewModel.repository.campus), viewModel.cameraSnapshot)
         binding.campusMap.setState(viewModel.state.value)
-        legend = LegendController(this, binding)
+        legend = LegendController(this, binding) {
+            if (::sheetController.isInitialized) sheetController.sizeOverlays()
+        }
         topBar = TopBarController(this, binding, viewModel, labels, clock) { searchBack.isEnabled = it }
         val resetButton = ResetButtonController(binding.resetView, viewModel.resetButtonPosition,
             viewModel::saveResetButtonPosition)
-        sheetController = SheetController(this, binding, viewModel, labels, legend::sizeOverlays, resetButton)
+        sheetController = SheetController(this, binding, viewModel, labels, legend::sizeOverlays,
+            resetButton, legend::renderPanel)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // BottomSheetBehavior positions against the full parent bottom, ignoring parent padding.

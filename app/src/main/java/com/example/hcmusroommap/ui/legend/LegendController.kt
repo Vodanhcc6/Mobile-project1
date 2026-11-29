@@ -9,13 +9,36 @@ import com.example.hcmusroommap.R
 import com.example.hcmusroommap.databinding.ActivityMainBinding
 import com.example.hcmusroommap.ui.map.MapPaints
 
-class LegendController(private val activity: AppCompatActivity, private val binding: ActivityMainBinding) {
+class LegendController(
+    private val activity: AppCompatActivity,
+    private val binding: ActivityMainBinding,
+    private val onVisibilityChanged: () -> Unit = {},
+) {
+    private var panelExpanded: Boolean? = null
+
     init {
         binding.legendToggle.setOnClickListener {
-            binding.legendCard.isVisible = !binding.legendCard.isVisible
-            binding.legendToggle.isSelected = binding.legendCard.isVisible
+            setLegendVisible(!binding.legendCard.isVisible)
+        }
+        if (binding.sidePanel != null) {
+            binding.legendToggle.isVisible = true
+            setLegendVisible(false)
         }
         buildLegend()
+    }
+
+    fun renderPanel(expanded: Boolean) {
+        if (binding.sidePanel == null || panelExpanded == expanded) return
+        panelExpanded = expanded
+        binding.legendToggle.isVisible = true
+        setLegendVisible(false)
+    }
+
+    private fun setLegendVisible(visible: Boolean) {
+        val changed = binding.legendCard.isVisible != visible
+        if (changed) binding.legendCard.isVisible = visible
+        binding.legendToggle.isSelected = visible
+        if (changed) onVisibilityChanged()
     }
 
     private fun buildLegend() {
@@ -31,6 +54,7 @@ class LegendController(private val activity: AppCompatActivity, private val bind
     }
 
     fun sizeOverlays(w: Int, h: Int, top: Int, panelWidth: Int, margin: Int) {
+        if (binding.sidePanel != null) return
         val params = binding.legendCard.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
         // Stay to the right of the center in both orientations, with independently scrollable content.
         val width = (w * if (w > h) 0.30f else 0.45f).toInt()
