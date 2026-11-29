@@ -17,7 +17,7 @@ Người dùng có thể:
 - Lọc theo tòa, loại phòng, trạng thái và tìm theo mã phòng. Khi không có phòng nào khớp, app hiện thẻ "không có kết quả" nhưng vẫn giữ các phòng đã chọn.
 - Xem danh sách phòng đã chọn trong Bottom Sheet: định vị từng phòng (camera bay tới và viền nhấp nháy hai lần), xóa từng mục, xem timeline 12 tiết trong ngày và lịch sử 7 ngày, bấm "Đặt phòng (mẫu)".
 - Bấm nút Reset View để về góc nhìn mặc định mà vẫn giữ bộ lọc và phòng đã chọn. Nút này kéo thả được và tự dính vào mép trái hoặc phải.
-- Xoay ngang/dọc mà không mất trạng thái. Ở màn ngang, Bottom Sheet chuyển thành panel bên phải.
+- Xoay ngang/dọc mà không mất trạng thái. Ở màn ngang, sơ đồ dùng hết chiều cao, còn chọn giờ, tìm kiếm, bộ lọc, chú thích và thông tin phòng nằm trong cột bên phải, thu gọn được.
 
 Trạng thái phòng (mỗi trạng thái phân biệt bằng cả màu lẫn ký hiệu, không chỉ dựa vào màu):
 
@@ -56,7 +56,7 @@ Chạy unit test và lint:
 .\gradlew.bat testDebugUnitTest lintDebug
 ```
 
-Kết quả lần chạy gần nhất (29/11/2026, `--rerun-tasks`): 109 test JVM đều pass, lint 0 lỗi và 17 cảnh báo. Máy dùng để thử là Xiaomi 1220×2712 px (mật độ khoảng 3,4).
+Kết quả lần chạy gần nhất (29/11/2026): 120 test JVM đều pass, lint 0 lỗi và 19 cảnh báo. Máy dùng để thử là Xiaomi 1220×2712 px (mật độ khoảng 3,4).
 
 ## 3. Kiến trúc
 
@@ -70,7 +70,7 @@ com.example.hcmusroommap
 ├── geometry/   WorldRect, Vec2, CampusGeometry, CameraTransform, HitTester
 ├── state/      MapState, MapReducer, MapViewModel, SheetSummary
 └── ui/         MainActivity
-                map/      CampusMapView, MapPaints
+                map/      CampusMapView, MapPaints, BuildingHeaderLayout
                 topbar/   TopBarController   (chọn ngày/tiết, tìm kiếm, bộ lọc, thẻ không có kết quả)
                 sheet/    SheetController, SheetMetrics, SelectedRoomAdapter, PeriodTimelineView
                 legend/   LegendController, LegendSwatchView
@@ -166,12 +166,12 @@ ngược lại:       o ∈ [a + L − p − end·s ,  a + p − start·s]    m�
 ### 5.4 Giới hạn zoom và góc nhìn mặc định
 
 ```
-sDefault = (Lw − 2·pad) / overviewW                   vừa chiều ngang, kéo dọc để xem tiếp (giống app đặt vé)
+sDefault = min((Lw − 2·pad) / overviewW, (Lh − 2·pad) / overviewH)   thấy đủ 9 tòa trên mọi màn hình
 sMin     = min(Lw / contentW, Lh / contentH)          nhìn thấy toàn bộ khuôn viên, không nhỏ hơn mức này
 sMax     = max(6, 4 · sDefault)
 ```
 
-Khi xoay màn hình hoặc khi Bottom Sheet đổi kích thước, camera lưu lại tâm world của vùng nhìn và tỉ lệ `s / sDefault`, rồi khôi phục theo `sDefault` mới. Vì vậy ở màn ngang sơ đồ tự to ra cho vừa bề ngang mà vẫn nhìn đúng chỗ cũ.
+Khi xoay màn hình hoặc khi Bottom Sheet đổi kích thước, camera lưu lại tâm world của vùng nhìn và tỉ lệ `s / sDefault`, rồi khôi phục theo `sDefault` mới. Vì vậy sau khi xoay, sơ đồ giữ mức zoom tương đối và vẫn nhìn quanh chỗ cũ. `Lw × Lh` là vùng trống thật, đã trừ thanh trên, sheet hoặc cột bên, nên công thức không phụ thuộc một loại máy. Ở màn ngang cột bên rộng 30% bề ngang, trong khoảng 232–320 dp (`SheetMetrics.sideColumnWidth`). `DefaultViewDevicesTest` kiểm tra cả 9 tòa và vùng nhãn nằm trọn trong vùng nhìn trên 7 cỡ màn hình (320×568 tới 800×1280 dp), 2 hướng và 3 mật độ. Phép kiểm tra này là trên công thức, chỉ chạy thật trên máy Xiaomi nói ở mục 2.
 
 ## 6. Hit-testing
 
@@ -218,7 +218,7 @@ data class MapState(
 - Không cấp phát trong `onDraw()`: mọi `Paint`, `Path`, `RectF` và mảng tạm đều là field tạo một lần (gom trong `MapPaints`). Chuỗi mã phòng, độ rộng chữ và cỡ chữ vừa ô đều tính sẵn khi nạp dữ liệu. Codex kiểm tra bytecode của hàm vẽ ở đợt D4b và báo không có lệnh cấp phát hay tạo lambda nào. Lint không báo `DrawAllocation`.
 - Lớp nền tĩnh được cache bằng `android.graphics.Picture`. Phông khuôn viên, đường, vạch kẻ đường, cây, bóng và thân tòa, nhãn tầng, ký hiệu cầu thang được ghi một lần theo tọa độ world và chỉ ghi lại khi hình học đổi. Mỗi frame chỉ gọi một lần `canvas.drawPicture()` bên trong phép biến đổi camera.
 - Viewport culling: đổi hai góc màn hình sang world, tòa nào nằm ngoài vùng đó thì bỏ qua toàn bộ phần vẽ động của tòa (header, badge, ô phòng).
-- Level of detail: mã phòng chỉ hiện khi cạnh ngắn của ô ≥ 18,2dp trên màn hình. Biểu tượng loại phòng, sức chứa và tên giảng đường chỉ hiện khi ô ≥ 42dp. Chữ trên header và badge giữ cỡ cố định theo dp bằng cách chia cho `s`.
+- Level of detail: mã phòng chỉ hiện khi cạnh ngắn của ô ≥ 18,2dp trên màn hình. Biểu tượng loại phòng, sức chứa và tên giảng đường chỉ hiện khi ô ≥ 42dp. Chữ trên header và badge giữ cỡ theo dp bằng cách chia cho `s`. `BuildingHeaderLayout` thu nhỏ tên cho vừa dải header, dùng mã tòa khi tên đầy đủ nhỏ hơn 8dp, và đưa badge lên nóc hộp khi không đủ chỗ.
 - Chỉ `invalidate()` khi state hoặc camera thực sự đổi: `CameraTransform.set()` trả về `false` nếu offset và scale sau khi clamp không đổi, ví dụ khi đang kéo sát mép.
 - Hit-test chạy trong thời gian hằng số cho mỗi tòa (xem mục 6). `StatusResolver.statusMap` gom lịch đặt theo phòng một lần, độ phức tạp O(số phòng + số lịch).
 - Animation camera dùng một `ValueAnimator` duy nhất (350 ms, `FastOutSlowInInterpolator`). Animation mới, nút Reset hoặc một lần chạm vào sơ đồ đều hủy animation đang chạy, và animation đã bị hủy không phát callback cũ.
@@ -248,7 +248,7 @@ Mỗi đợt việc có một brief giao cho Codex. Brief nói rõ phạm vi đ�
 
 Thiết kế sơ đồ. Bản đầu tiên do agent tự ước lượng (180 phòng, vị trí các tòa không đúng thực tế). Sau đó tôi tự thiết kế bố cục sơ đồ dựa trên sơ đồ chính thức của cơ sở 1 (227 Nguyễn Văn Cừ), rồi đưa hình ảnh thiết kế cho AI dựng lại thành dữ liệu `campus.json` và hình vẽ trên Canvas (đợt D4a). Tọa độ, kích thước ô và khoảng cách cụ thể do AI tính. Tôi yêu cầu tòa I có cầu thang ở giữa hai dãy phòng. Sau khi xem bản dựng trên điện thoại, tôi báo GD1 và GD2 ngoài thực tế mỗi giảng đường chỉ là một phòng lớn, không chia tầng (follow-up D4a-2).
 
-Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phòng quá nhỏ ở cả màn dọc và ngang. Đợt D3b thu gọn khoảng trống và thêm panel bên cho màn ngang. Phản hồi về GD1 và GD2 ở trên được sửa trong D4a-2. Ngày 28/11 tôi thử nút Reset và thao tác kéo thả (D4b, D4c), cả hai chạy đúng.
+Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phòng quá nhỏ ở cả màn dọc và ngang. Đợt D3b thu gọn khoảng trống và thêm panel bên cho màn ngang. Phản hồi về GD1 và GD2 ở trên được sửa trong D4a-2. Ngày 28/11 tôi thử nút Reset và thao tác kéo thả (D4b, D4c), cả hai chạy đúng. Ngày 29/11 tôi phát hiện các tòa thiếu tên trên nóc hộp, lỗi này được sửa ở đợt E3. Sau đó tôi báo màn ngang bố trí và góc nhìn mặc định chưa đúng, yêu cầu chạy được trên nhiều loại máy, từ chối bố cục ngang riêng vì sai vị trí tòa, và báo cột bên quá to, chú thích không thu gọn được (E4, E5).
 
 ### Các đợt việc
 
@@ -261,19 +261,22 @@ Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phò
 | D4a | Dựng lại khuôn viên từ hình ảnh bản thiết kế sơ đồ do sinh viên cung cấp | Brief đầu tiên ghi tòa I có 2 + 2 phòng mỗi tầng. Đối chiếu tour VR của trường thì đúng là 3 · cầu thang · 3. GD1 và GD2 thực tế là một phòng lớn | Follow-up D4a-1 đến D4a-4: tòa I thành 10 × 6, thêm `singleRoom`, phóng to góc nhìn mặc định, bộ lọc chuyển sang dạng sheet, cập nhật test cũ |
 | E1 | Camera kiểu sơ đồ ghế rạp: mặc định vừa chiều ngang, pan dừng sát mép, tự scale khi xoay màn hình | Trước đó kéo được tới khi chỉ còn 25% sơ đồ, thu nhỏ để lại dải trống, màn ngang sơ đồ quá nhỏ. Sau khi sửa, 98 test pass | Viết lại giới hạn pan/zoom và góc nhìn mặc định trong `CameraTransform` |
 | E2 | Giao diện mới: ô phòng bo góc có khe, thẻ tòa nhà, bảng màu Material 3 | Khi định vị một phòng đang được chọn, viền không nhấp nháy, vì điều kiện `selected` hoặc `flash` lúc nào cũng đúng | Follow-up E2-1: `selected = if (đang flash) flashVisible else room.selected` |
-| D4b | Nút Reset View, tách `MainActivity` (khoảng 430 dòng) thành các controller, cache nền bằng `Picture`, bỏ log trong `onDraw`, test edge case AC-29..33 | 104 test pass, lint 0 lỗi | |
+| D4b | Nút Reset View, tách `MainActivity` (khoảng 430 dòng) thành các controller, cache nền bằng `Picture`, bỏ log trong `onDraw`, test edge case AC-29..33 | 104 test pass, lint 0 lỗi. Có một lỗi không bị phát hiện lúc đó: khi chuyển sang `withTranslation`, `density` trong khối vẽ trỏ nhầm sang `Canvas.density` (bằng 0 khi vẽ bằng GPU), nên tên tòa và badge có cỡ chữ 0 và ngưỡng ẩn/hiện chữ mất tác dụng | Sửa ở đợt E3 |
 | D4c | Nút Reset kéo thả được, tự dính mép, giữ vị trí qua xoay màn hình và process death | Sandbox của Codex không mở được khóa của Gradle wrapper nên chưa chạy được build | Claude chạy build ngoài sandbox: 109 test pass. Sinh viên kiểm tra trên máy thật thấy chạy đúng |
+| E3 | Hiện tên tòa trong dải header | Sinh viên báo trên nóc các hộp thiếu tên tòa. Lần đầu Claude đoán sai nguyên nhân (cho rằng tên bị vẽ ra ngoài hộp), code Codex viết theo brief đó không biên dịch được. Lỗi kiểu dữ liệu lúc biên dịch làm lộ ra nguyên nhân thật ở D4b | Follow-up E3-1: đổi tên biến thành `screenDensity`. Giữ lại `BuildingHeaderLayout` để tên luôn nằm trong header. 116 test pass, sinh viên kiểm tra trên máy thấy đúng |
+| E4 (bỏ) | Bố cục khuôn viên thứ hai, rộng hơn, dùng khi xoay ngang | Claude đề xuất và sinh viên chọn phương án này. Khi chạy trên máy, sinh viên báo sơ đồ sai vì vị trí tòa khác khuôn viên thật | Gỡ toàn bộ, chỉ giữ công thức `sDefault` mới |
+| E5 | Màn ngang hai cột, góc nhìn mặc định thấy đủ 9 tòa, chạy đúng trên nhiều cỡ màn hình | Bản đầu cột bên quá to (42% bề ngang) và chú thích không thu gọn được (sinh viên báo) | Follow-up E5-1: cột 30%, chú thích ẩn mặc định và bật/tắt được, cột tự co khi không mở gì. 120 test pass, sinh viên kiểm tra trên máy thấy ổn |
 
 ### Hạn chế gặp phải khi dùng agent
 
 - Codex chạy trong sandbox, không ghi được vào `~/.gradle` và hay bị chặn Kotlin daemon. Thường phải dùng thư mục cache Gradle riêng và trình biên dịch Kotlin dự phòng, có lần không chạy được build. Khi đó Claude chạy lại build bên ngoài sandbox.
-- Nhiều lỗi bố cục (thanh điều hướng che nút, không thấy mã phòng, phòng quá nhỏ) không bị unit test phát hiện, chỉ lộ ra khi chạy trên điện thoại.
+- Nhiều lỗi bố cục (thanh điều hướng che nút, không thấy mã phòng, phòng quá nhỏ, mất tên tòa) không bị unit test phát hiện, chỉ lộ ra khi chạy trên điện thoại.
 - Ở đợt D4a, brief do Claude viết ghi sai số phòng mỗi tầng của tòa I. Số liệu được sửa lại sau khi đối chiếu tour VR của trường.
 - Brief giới hạn danh sách file quá chặt khiến Codex không được sửa một test đã cũ (D4a-3 đạt 94/95 test). Phải thêm follow-up D4a-4 để cập nhật test đó.
 
 ### Cách kiểm tra code do AI sinh
 
-1. Chạy `testDebugUnitTest assembleDebug lintDebug` sau các đợt. Số test tăng từ 33 (D1) lên 50 (D2) và 109 (D4c).
+1. Chạy `testDebugUnitTest assembleDebug lintDebug` sau các đợt. Số test tăng từ 33 (D1) lên 50 (D2), 109 (D4c), 116 (E3) và 120 (E5).
 2. Toán và logic (camera, hit-test, trạng thái phòng, bộ lọc, reducer, vị trí nút Reset) đều có unit test JVM. Các test này kiểm cả trường hợp biên: chạm sát mép, tiết trùng biên, khung giờ đã qua, bộ lọc ra 0 kết quả.
 3. Claude review code của Codex, viết follow-up khi có lỗi (ví dụ lỗi dung sai hit-test ở D2-1, lỗi nhấp nháy ở E2-1).
 4. Cài APK lên điện thoại thật để thử bố cục, cử chỉ và các chức năng vừa làm.
