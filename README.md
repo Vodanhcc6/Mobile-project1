@@ -15,7 +15,7 @@ Người dùng có thể:
 - Chạm một phòng trống để chọn, chạm lại để bỏ chọn. Chạm phòng đã đặt, bảo trì hoặc đang bị lọc ẩn thì chỉ xem thông tin, không chọn được. Phòng đã đặt vẫn thêm được nếu đổi sang khung giờ trống trong phần chi tiết.
 - Chạm header tòa để vào Focus mode: camera zoom vào tòa đó, các tòa khác mờ đi, Bottom Sheet hiện danh sách tầng.
 - Lọc theo tòa, loại phòng, trạng thái và tìm theo mã phòng. Khi không có phòng nào khớp, app hiện thẻ "không có kết quả" nhưng vẫn giữ các phòng đã chọn.
-- Xem danh sách phòng đã chọn trong Bottom Sheet: định vị từng phòng (camera bay tới và viền nhấp nháy hai lần), xóa từng mục, xem timeline 12 tiết và lịch sử 7 ngày, bấm "Đặt phòng (mẫu)". Ngay trong phần chi tiết có thể đổi ngày (14 ngày tới) và chạm hoặc kéo để chọn khoảng tiết riêng cho từng phòng, nên các phòng đã chọn có thể đặt ở những khung giờ khác nhau.
+- Xem danh sách phòng đã chọn trong Bottom Sheet: định vị từng phòng (camera bay tới và viền nhấp nháy hai lần), xóa từng mục, xem timeline 12 tiết và lịch sử 7 ngày, bấm "Đặt phòng (mẫu)". Ngay trong phần chi tiết có thể đổi ngày (14 ngày tới) và chạm hoặc kéo để chọn khoảng tiết riêng cho từng phòng, nên các phòng đã chọn có thể đặt ở những khung giờ khác nhau. Mục "Phòng tôi đã đặt" liệt kê các lịch đặt từ hôm nay trở đi, chạm một dòng để tới đúng phòng ở đúng khung giờ đó.
 - Bấm nút Reset View để về góc nhìn mặc định mà vẫn giữ bộ lọc và phòng đã chọn. Nút này kéo thả được và tự dính vào mép trái hoặc phải.
 - Xoay ngang/dọc mà không mất trạng thái. Ở màn ngang, sơ đồ dùng hết chiều cao, còn chọn giờ, tìm kiếm, bộ lọc, chú thích và thông tin phòng nằm trong cột bên phải, thu gọn được.
 
@@ -56,7 +56,7 @@ Chạy unit test và lint:
 .\gradlew.bat testDebugUnitTest lintDebug
 ```
 
-Kết quả lần chạy gần nhất (29/11/2026): 138 test JVM đều pass, lint 0 lỗi và 19 cảnh báo. Máy dùng để thử là Xiaomi 1220×2712 px (mật độ khoảng 3,4).
+Kết quả lần chạy gần nhất (29/11/2026): 141 test JVM đều pass, lint 0 lỗi và 19 cảnh báo. Máy dùng để thử là Xiaomi 1220×2712 px (mật độ khoảng 3,4).
 
 ## 3. Kiến trúc
 
@@ -250,7 +250,7 @@ Mỗi đợt việc có một brief giao cho Codex. Brief nói rõ phạm vi đ�
 
 Thiết kế sơ đồ. Bản đầu tiên do agent tự ước lượng (180 phòng, vị trí các tòa không đúng thực tế). Sau đó tôi tự thiết kế bố cục sơ đồ dựa trên sơ đồ chính thức của cơ sở 1 (227 Nguyễn Văn Cừ), rồi đưa hình ảnh thiết kế cho AI dựng lại thành dữ liệu `campus.json` và hình vẽ trên Canvas (đợt D4a). Tọa độ, kích thước ô và khoảng cách cụ thể do AI tính. Tôi yêu cầu tòa I có cầu thang ở giữa hai dãy phòng. Sau khi xem bản dựng trên điện thoại, tôi báo GD1 và GD2 ngoài thực tế mỗi giảng đường chỉ là một phòng lớn, không chia tầng (follow-up D4a-2).
 
-Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phòng quá nhỏ ở cả màn dọc và ngang. Đợt D3b thu gọn khoảng trống và thêm panel bên cho màn ngang. Phản hồi về GD1 và GD2 ở trên được sửa trong D4a-2. Ngày 28/11 tôi thử nút Reset và thao tác kéo thả (D4b, D4c), cả hai chạy đúng. Ngày 29/11 tôi phát hiện các tòa thiếu tên trên nóc hộp, lỗi này được sửa ở đợt E3. Sau đó tôi báo màn ngang bố trí và góc nhìn mặc định chưa đúng, yêu cầu chạy được trên nhiều loại máy, từ chối bố cục ngang riêng vì sai vị trí tòa, và báo cột bên quá to, chú thích không thu gọn được (E4, E5). Tôi cũng yêu cầu đổi ngày và tiết ngay trong phần chi tiết, riêng cho từng phòng (E6).
+Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phòng quá nhỏ ở cả màn dọc và ngang. Đợt D3b thu gọn khoảng trống và thêm panel bên cho màn ngang. Phản hồi về GD1 và GD2 ở trên được sửa trong D4a-2. Ngày 28/11 tôi thử nút Reset và thao tác kéo thả (D4b, D4c), cả hai chạy đúng. Ngày 29/11 tôi phát hiện các tòa thiếu tên trên nóc hộp, lỗi này được sửa ở đợt E3. Sau đó tôi báo màn ngang bố trí và góc nhìn mặc định chưa đúng, yêu cầu chạy được trên nhiều loại máy, từ chối bố cục ngang riêng vì sai vị trí tòa, và báo cột bên quá to, chú thích không thu gọn được (E4, E5). Tôi cũng yêu cầu đổi ngày và tiết ngay trong phần chi tiết, riêng cho từng phòng (E6), và báo lỗi đặt 2 phòng nhưng chỉ thấy 1 (E7).
 
 ### Các đợt việc
 
@@ -269,6 +269,7 @@ Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phò
 | E4 (bỏ) | Bố cục khuôn viên thứ hai, rộng hơn, dùng khi xoay ngang | Claude đề xuất và sinh viên chọn phương án này. Khi chạy trên máy, sinh viên báo sơ đồ sai vì vị trí tòa khác khuôn viên thật | Gỡ toàn bộ, chỉ giữ công thức `sDefault` mới |
 | E5 | Màn ngang hai cột, góc nhìn mặc định thấy đủ 9 tòa, chạy đúng trên nhiều cỡ màn hình | Bản đầu cột bên quá to (42% bề ngang) và chú thích không thu gọn được (sinh viên báo) | Follow-up E5-1: cột 30%, chú thích ẩn mặc định và bật/tắt được, cột tự co khi không mở gì. 120 test pass, sinh viên kiểm tra trên máy thấy ổn |
 | E6 | Đổi ngày và chọn tiết ngay trong chi tiết phòng | Brief đầu của Claude dùng chung một khung giờ cho mọi phòng. Sinh viên yêu cầu mỗi phòng một khung giờ riêng, nên lần chạy đó bị dừng trước khi sửa file nào | Viết lại brief với `roomSlots`. 138 test pass, sinh viên kiểm tra trên máy thấy đúng |
+| E7 | Hiện đủ các phòng vừa đặt | Sinh viên báo chọn 2 phòng nhưng hình như chỉ đặt 1. Code vẫn đặt đủ, nhưng sau khi đặt chỉ thấy phòng đang xem vì sơ đồ theo khung giờ chung (thiếu sót trong thiết kế E6 của Claude). Lần chạy đầu có 1 test hỏng do kiểm tra câu thông báo cũ | Thông báo ghi từng phòng kèm khung giờ, thêm mục "Phòng tôi đã đặt", cập nhật test đó. 141 test pass, sinh viên kiểm tra trên máy thấy đủ 2 phòng |
 
 ### Hạn chế gặp phải khi dùng agent
 
@@ -279,7 +280,7 @@ Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phò
 
 ### Cách kiểm tra code do AI sinh
 
-1. Chạy `testDebugUnitTest assembleDebug lintDebug` sau các đợt. Số test tăng từ 33 (D1) lên 50 (D2), 109 (D4c), 116 (E3), 120 (E5) và 138 (E6).
+1. Chạy `testDebugUnitTest assembleDebug lintDebug` sau các đợt. Số test tăng từ 33 (D1) lên 50 (D2), 109 (D4c), 116 (E3), 120 (E5), 138 (E6) và 141 (E7).
 2. Toán và logic (camera, hit-test, trạng thái phòng, bộ lọc, reducer, vị trí nút Reset) đều có unit test JVM. Các test này kiểm cả trường hợp biên: chạm sát mép, tiết trùng biên, khung giờ đã qua, bộ lọc ra 0 kết quả.
 3. Claude review code của Codex, viết follow-up khi có lỗi (ví dụ lỗi dung sai hit-test ở D2-1, lỗi nhấp nháy ở E2-1).
 4. Cài APK lên điện thoại thật để thử bố cục, cử chỉ và các chức năng vừa làm.
