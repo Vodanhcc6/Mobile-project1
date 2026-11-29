@@ -228,9 +228,9 @@ data class MapState(
 
 ## 9. Video demo
 
-Link video (3–4 phút): `<dán link video>` (cần điền)
+Link video: <https://drive.google.com/file/d/16rYQIx40Ipr-6Z3uAoOebc2BD_EbiHAJ/view>
 
-Thứ tự trong video: tổng quan và chú thích màu → pan tới biên → pinch quanh một phòng → chạm chọn/bỏ chọn sau khi zoom, chạm sát mép ô → đổi ngày/tiết, màu và badge `x/y` đổi theo → chạm header tòa I vào Focus mode, chọn phòng theo tầng → lọc, trạng thái không có kết quả, xóa lọc → Bottom Sheet: mở rộng, định vị, ✕ xóa mục → đặt phòng mẫu → Reset View (bộ lọc và phòng đã chọn vẫn còn) → xoay ngang/dọc, state vẫn còn.
+Kịch bản quay: tổng quan và chú thích màu → pan tới biên → pinch quanh một phòng → chạm chọn/bỏ chọn sau khi zoom, chạm sát mép ô → đổi ngày/tiết, màu và badge `x/y` đổi theo → chạm header tòa I vào Focus mode, chọn phòng theo tầng → lọc, trạng thái không có kết quả, xóa lọc → Bottom Sheet: mở rộng, định vị, ✕ xóa mục → đặt phòng mẫu → Reset View (bộ lọc và phòng đã chọn vẫn còn) → xoay ngang/dọc, state vẫn còn.
 
 ## 10. Nhật ký sử dụng AI Agent
 
