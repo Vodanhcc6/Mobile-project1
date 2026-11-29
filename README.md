@@ -2,7 +2,7 @@
 
 Sơ đồ phòng học cơ sở 1 (Nguyễn Văn Cừ) của Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM. Bài giữa kỳ môn Phát triển phần mềm cho thiết bị di động, đề tài 5: sơ đồ phòng học trong khuôn viên trường đại học.
 
-Sinh viên thực hiện: `<họ tên> – <MSSV>` (cần điền)
+Sinh viên thực hiện: Bùi Phương Nam - 24120502
 
 ## 1. Mô tả đề tài
 
@@ -56,7 +56,7 @@ Chạy unit test và lint:
 .\gradlew.bat testDebugUnitTest lintDebug
 ```
 
-Kết quả lần chạy gần nhất (28/11/2026): 109 test JVM đều pass, lint 0 lỗi. App đã được kiểm tra thủ công trên Xiaomi 1220×2712 px (mật độ khoảng 3,4) ở cả hai hướng màn hình.
+Kết quả lần chạy gần nhất (29/11/2026, `--rerun-tasks`): 109 test JVM đều pass, lint 0 lỗi và 17 cảnh báo. Máy dùng để thử là Xiaomi 1220×2712 px (mật độ khoảng 3,4).
 
 ## 3. Kiến trúc
 
@@ -211,11 +211,11 @@ data class MapState(
 - `MapViewModel` giữ `StateFlow<MapState>` cho state và một `SharedFlow<Effect>` cho các sự kiện chỉ xử lý một lần (Snackbar, thông báo). `MainActivity` collect cả hai bằng `repeatOnLifecycle(STARTED)`.
 - Canvas, bộ lọc và Bottom Sheet cùng đọc một `MapState`, nên không thể lệch nhau. Ví dụ bấm ✕ trên sheet thì ô trên sơ đồ bỏ chọn ngay trong frame tiếp theo.
 - Sống qua xoay màn hình: ViewModel tự giữ state. Sống qua process death: `SavedStateHandle` lưu phòng đã chọn, khung giờ, bộ lọc, tòa đang focus, phòng đang xem chi tiết, trạng thái sheet, các lịch "Của tôi", camera (tâm world và tỉ lệ zoom tương đối) và vị trí nút Reset.
-- Ngày đã qua bị khóa trong date picker. Nếu vẫn cố đặt một khung giờ đã qua, reducer từ chối và phát `PastSlotRejected`.
+- Ngày đã qua bị khóa trong date picker. Nếu vẫn cố đặt một khung giờ đã qua, `MapViewModel.bookSelected()` từ chối và phát `PastSlotRejected`.
 
 ## 8. Tối ưu hiệu năng
 
-- Không cấp phát trong `onDraw()`: mọi `Paint`, `Path`, `RectF` và mảng tạm đều là field tạo một lần (gom trong `MapPaints`). Chuỗi mã phòng, độ rộng chữ và cỡ chữ vừa ô đều tính sẵn khi nạp dữ liệu. Đã kiểm tra bytecode của hàm vẽ, không có lệnh cấp phát hay tạo lambda nào. Lint không báo `DrawAllocation`.
+- Không cấp phát trong `onDraw()`: mọi `Paint`, `Path`, `RectF` và mảng tạm đều là field tạo một lần (gom trong `MapPaints`). Chuỗi mã phòng, độ rộng chữ và cỡ chữ vừa ô đều tính sẵn khi nạp dữ liệu. Codex kiểm tra bytecode của hàm vẽ ở đợt D4b và báo không có lệnh cấp phát hay tạo lambda nào. Lint không báo `DrawAllocation`.
 - Lớp nền tĩnh được cache bằng `android.graphics.Picture`. Phông khuôn viên, đường, vạch kẻ đường, cây, bóng và thân tòa, nhãn tầng, ký hiệu cầu thang được ghi một lần theo tọa độ world và chỉ ghi lại khi hình học đổi. Mỗi frame chỉ gọi một lần `canvas.drawPicture()` bên trong phép biến đổi camera.
 - Viewport culling: đổi hai góc màn hình sang world, tòa nào nằm ngoài vùng đó thì bỏ qua toàn bộ phần vẽ động của tòa (header, badge, ô phòng).
 - Level of detail: mã phòng chỉ hiện khi cạnh ngắn của ô ≥ 18,2dp trên màn hình. Biểu tượng loại phòng, sức chứa và tên giảng đường chỉ hiện khi ô ≥ 42dp. Chữ trên header và badge giữ cỡ cố định theo dp bằng cách chia cho `s`.
@@ -238,53 +238,42 @@ Thứ tự trong video: tổng quan và chú thích màu → pan tới biên →
 |---|---|
 | Claude Code (Anthropic) | Lập kế hoạch (`docs/PLAN.md`: quyết định thiết kế, công thức, task list, acceptance criteria), viết brief cho từng đợt việc, review diff, chạy build/test/lint, cài APK lên điện thoại, viết README |
 | OpenAI Codex CLI (`codex exec`) | Viết toàn bộ code Kotlin, XML và unit test theo từng brief |
-| Bản thân sinh viên | Đưa ra ý tưởng sản phẩm, thiết kế bố cục sơ đồ khuôn viên và đưa hình ảnh cho AI dựng, duyệt kế hoạch, kiểm tra trên điện thoại sau mỗi đợt, báo lỗi và yêu cầu chỉnh sửa, commit (chi tiết ở mục dưới) |
+| Bản thân sinh viên | Đưa ra yêu cầu sản phẩm, thiết kế bố cục sơ đồ khuôn viên và đưa hình ảnh cho AI dựng, kiểm tra bản build trên điện thoại và phản hồi |
 
-Mỗi đợt việc có một brief trong `.codex/brief-*.md`. Brief nói rõ phạm vi được sửa, những gì không được làm hỏng, và lệnh kiểm tra cần chạy. Khi review hoặc thử trên máy thật thấy lỗi, Claude viết thêm `.codex/followup-*.md` cho Codex sửa. Codex không được commit. Sinh viên commit sau khi đã kiểm tra trên điện thoại.
+Mỗi đợt việc có một brief trong `.codex/brief-*.md`. Brief nói rõ phạm vi được sửa, những gì không được làm hỏng, và lệnh kiểm tra cần chạy. Khi review hoặc thử trên máy thật thấy lỗi, Claude viết thêm `.codex/followup-*.md` cho Codex sửa. Codex không được commit.
 
 ### Phần sinh viên tự quyết định và điều chỉnh
 
-Ý tưởng sản phẩm. Trước khi lập kế hoạch, tôi đưa ra các yêu cầu sau: màn hình chính hiện cả khuôn viên, mỗi tòa vẽ theo từng tầng; bấm vào một tòa thì thấy phòng chia theo tầng giống app đặt vé; chọn ngày và tiết ngay trên màn hình chính để sơ đồ đổi màu theo. Claude đưa các yêu cầu này vào các quyết định D2–D4 của `docs/PLAN.md`. Tôi đồng ý dùng Focus mode ngay trên Canvas chính thay cho một màn hình chi tiết tòa riêng, vì như vậy hit-test, bộ lọc và Bottom Sheet chỉ phải làm đúng ở một chỗ.
+Ý tưởng sản phẩm. Trước khi lập kế hoạch, tôi đưa ra các yêu cầu sau: màn hình chính hiện cả khuôn viên, mỗi tòa vẽ theo từng tầng; bấm vào một tòa thì thấy phòng chia theo tầng giống app đặt vé; chọn ngày và tiết ngay trên màn hình chính để sơ đồ đổi màu theo. Claude đưa các yêu cầu này vào các quyết định D2–D4 của `docs/PLAN.md`. Kế hoạch chọn Focus mode ngay trên Canvas chính thay cho một màn hình chi tiết tòa riêng, vì như vậy hit-test, bộ lọc và Bottom Sheet chỉ phải làm đúng ở một chỗ.
 
-Thiết kế sơ đồ. Bản đầu tiên do agent tự ước lượng (180 phòng, vị trí các tòa không đúng thực tế). Sau đó tôi tự thiết kế bố cục sơ đồ dựa trên sơ đồ chính thức của cơ sở 1 (227 Nguyễn Văn Cừ), rồi đưa hình ảnh thiết kế cho AI dựng lại thành dữ liệu `campus.json` và hình vẽ trên Canvas (đợt D4a). AI chỉ chuyển hình ảnh thành tọa độ và code, không tự quyết định vị trí, tên hay hình dạng các tòa. Tôi yêu cầu tòa I có cầu thang ở giữa hai dãy phòng. Sau khi xem bản dựng trên điện thoại, tôi báo GD1 và GD2 ngoài thực tế mỗi giảng đường chỉ là một phòng lớn, không chia tầng (follow-up D4a-2).
+Thiết kế sơ đồ. Bản đầu tiên do agent tự ước lượng (180 phòng, vị trí các tòa không đúng thực tế). Sau đó tôi tự thiết kế bố cục sơ đồ dựa trên sơ đồ chính thức của cơ sở 1 (227 Nguyễn Văn Cừ), rồi đưa hình ảnh thiết kế cho AI dựng lại thành dữ liệu `campus.json` và hình vẽ trên Canvas (đợt D4a). Tọa độ, kích thước ô và khoảng cách cụ thể do AI tính. Tôi yêu cầu tòa I có cầu thang ở giữa hai dãy phòng. Sau khi xem bản dựng trên điện thoại, tôi báo GD1 và GD2 ngoài thực tế mỗi giảng đường chỉ là một phòng lớn, không chia tầng (follow-up D4a-2).
 
-Lỗi tôi phát hiện khi thử trên điện thoại Xiaomi (1220×2712 px, thanh điều hướng 3 nút), sau đó được viết thành brief hoặc follow-up để sửa:
-
-| Hiện tượng trên máy | Đợt sửa |
-|---|---|
-| Mở app lên thì phòng quá nhỏ ở cả màn dọc và ngang, sơ đồ có nhiều khoảng trống | D3b, D4a-3 |
-| Điện thoại để chế độ tối nên thanh trên và sheet bị tối, trong khi sơ đồ vẫn sáng | D3-1 |
-| Vào Focus mode vẫn không thấy mã phòng | D3-1 |
-| Ô tìm kiếm vẫn còn con trỏ nhấp nháy sau khi đã ẩn bàn phím | D3-1 |
-| Thanh điều hướng che nửa nút "Đặt phòng (mẫu)" và dòng khung giờ trong sheet thu gọn | D3-1, D3b-1, E2 |
-| Kéo được tới khi chỉ còn khoảng một phần tư sơ đồ trên màn hình, thu nhỏ thì hai bên có dải trống. Tôi muốn camera giống sơ đồ chọn ghế: mặc định vừa chiều ngang, mép sơ đồ dừng ở mép màn hình | E1 |
-
-Sau mỗi đợt, tôi chỉ commit khi build đã pass và app đã chạy đúng trên máy. Lịch sử Git trải từ 25/11 đến 28/11, mỗi commit ứng với một phần việc.
+Phản hồi sau khi thử trên điện thoại. Khi mở app, tôi thấy phòng quá nhỏ ở cả màn dọc và ngang. Đợt D3b thu gọn khoảng trống và thêm panel bên cho màn ngang. Phản hồi về GD1 và GD2 ở trên được sửa trong D4a-2. Ngày 28/11 tôi thử nút Reset và thao tác kéo thả (D4b, D4c), cả hai chạy đúng.
 
 ### Các đợt việc
 
 | Đợt | Nhiệm vụ giao | Kết quả và lỗi phát hiện | Cách sửa |
 |---|---|---|---|
-| D1 | Tạo project, model, `campus.json`, `BookingGenerator`, `StatusResolver`, `OccupancyCalculator` (T1–T3) | Build và test pass | |
+| D1 | Tạo project, model, `campus.json`, `BookingGenerator`, `StatusResolver`, `OccupancyCalculator` (T1–T3) | 33 test. Sandbox chặn Gradle wrapper nên Codex chỉ chạy được một phần | Chạy lại build ngoài sandbox, build pass |
 | D2 | Vẽ Canvas, legend, `CameraTransform`, `HitTester`, chọn phòng, Focus mode (T4–T7) | 50 test pass. Khi review phát hiện hit-test bỏ sót các điểm chạm nằm trong dung sai bên trái cột đầu tiên và phía trên hàng đầu tiên (AC-07) | Follow-up D2-1: mọi điểm cách cạnh ô ≤ `tol` đều chọn ô gần nhất. Bổ sung test |
-| D3 | Chọn ngày/tiết, bộ lọc, tìm kiếm, Bottom Sheet, timeline, lịch sử, đặt phòng mẫu (T8–T11) | Thử trên máy: nhãn hiện "Tiết 1–1", nội dung sheet bị thanh điều hướng che, chữ quá nhỏ ở mức zoom thấp | Follow-up D3-1: gom định dạng nhãn tiết vào một hàm có test, sheet tự cộng thêm khoảng của thanh điều hướng, ẩn/hiện chữ theo kích thước ô |
+| D3 | Chọn ngày/tiết, bộ lọc, tìm kiếm, Bottom Sheet, timeline, lịch sử, đặt phòng mẫu (T8–T11) | Thử trên máy: nhãn hiện "Tiết 1–1", nội dung sheet bị thanh điều hướng che, không thấy mã phòng trong Focus mode, thanh trên và sheet tối khi máy ở chế độ tối, ô tìm kiếm vẫn giữ con trỏ | Follow-up D3-1: gom định dạng nhãn tiết vào một hàm có test, sheet tự cộng thêm khoảng của thanh điều hướng, ẩn/hiện chữ theo kích thước ô |
 | D3b | Layout gọn hơn, panel bên cho màn ngang | Màn dọc: nút "Đặt phòng (mẫu)" vẫn bị thanh điều hướng 3 nút che một nửa vì chiều cao header sheet bị đặt cứng | Follow-up D3b-1, sau đó E2: đo header theo nội dung thật (`SheetMetrics.peek`) |
-| D4a | Dựng lại khuôn viên từ hình ảnh bản thiết kế sơ đồ do sinh viên cung cấp | Tòa I ban đầu chỉ có 2 + 2 phòng mỗi tầng. Đối chiếu tour VR của trường thì đúng là 3 · cầu thang · 3. GD1 và GD2 thực tế là một phòng lớn | Follow-up D4a-1 đến D4a-4: tòa I thành 10 × 6, thêm `singleRoom`, phóng to góc nhìn mặc định, bộ lọc chuyển sang dạng sheet, cập nhật test cũ |
-| E1 | Camera kiểu sơ đồ ghế rạp: mặc định vừa chiều ngang, pan dừng sát mép, tự scale khi xoay màn hình | 98 test pass | |
-| E2 | Giao diện mới: ô phòng bo góc có khe, thẻ tòa nhà, bảng màu Material 3 | Khi định vị một phòng đang được chọn, viền không nhấp nháy, vì điều kiện `selected || flash` lúc nào cũng đúng | Follow-up E2-1: `selected = if (đang flash) flashVisible else room.selected` |
+| D4a | Dựng lại khuôn viên từ hình ảnh bản thiết kế sơ đồ do sinh viên cung cấp | Brief đầu tiên ghi tòa I có 2 + 2 phòng mỗi tầng. Đối chiếu tour VR của trường thì đúng là 3 · cầu thang · 3. GD1 và GD2 thực tế là một phòng lớn | Follow-up D4a-1 đến D4a-4: tòa I thành 10 × 6, thêm `singleRoom`, phóng to góc nhìn mặc định, bộ lọc chuyển sang dạng sheet, cập nhật test cũ |
+| E1 | Camera kiểu sơ đồ ghế rạp: mặc định vừa chiều ngang, pan dừng sát mép, tự scale khi xoay màn hình | Trước đó kéo được tới khi chỉ còn 25% sơ đồ, thu nhỏ để lại dải trống, màn ngang sơ đồ quá nhỏ. Sau khi sửa, 98 test pass | Viết lại giới hạn pan/zoom và góc nhìn mặc định trong `CameraTransform` |
+| E2 | Giao diện mới: ô phòng bo góc có khe, thẻ tòa nhà, bảng màu Material 3 | Khi định vị một phòng đang được chọn, viền không nhấp nháy, vì điều kiện `selected` hoặc `flash` lúc nào cũng đúng | Follow-up E2-1: `selected = if (đang flash) flashVisible else room.selected` |
 | D4b | Nút Reset View, tách `MainActivity` (khoảng 430 dòng) thành các controller, cache nền bằng `Picture`, bỏ log trong `onDraw`, test edge case AC-29..33 | 104 test pass, lint 0 lỗi | |
 | D4c | Nút Reset kéo thả được, tự dính mép, giữ vị trí qua xoay màn hình và process death | Sandbox của Codex không mở được khóa của Gradle wrapper nên chưa chạy được build | Claude chạy build ngoài sandbox: 109 test pass. Sinh viên kiểm tra trên máy thật thấy chạy đúng |
 
 ### Hạn chế gặp phải khi dùng agent
 
-- Codex chạy trong sandbox, không ghi được vào `~/.gradle` và hay bị chặn Kotlin daemon. Thường phải dùng thư mục cache Gradle riêng và trình biên dịch Kotlin dự phòng, có lần không chạy được build. Lệnh kiểm tra cuối cùng luôn được chạy lại bên ngoài sandbox.
-- Agent không nhìn thấy màn hình điện thoại. Các lỗi về bố cục (thanh điều hướng che nút, chữ quá nhỏ, viền không nhấp nháy) đều do sinh viên phát hiện khi thử trên máy thật, sau đó mới viết follow-up.
-- Ở đợt D4a, agent tự ước lượng số phòng của tòa I và ước lượng sai. Số liệu được sửa lại sau khi đối chiếu tour VR của trường.
-- Có lúc agent sửa code nhưng không cập nhật test cũ (D4a-3 còn một test sai). Sau đó brief nêu rõ danh sách file được sửa và test nào cần cập nhật.
+- Codex chạy trong sandbox, không ghi được vào `~/.gradle` và hay bị chặn Kotlin daemon. Thường phải dùng thư mục cache Gradle riêng và trình biên dịch Kotlin dự phòng, có lần không chạy được build. Khi đó Claude chạy lại build bên ngoài sandbox.
+- Nhiều lỗi bố cục (thanh điều hướng che nút, không thấy mã phòng, phòng quá nhỏ) không bị unit test phát hiện, chỉ lộ ra khi chạy trên điện thoại.
+- Ở đợt D4a, brief do Claude viết ghi sai số phòng mỗi tầng của tòa I. Số liệu được sửa lại sau khi đối chiếu tour VR của trường.
+- Brief giới hạn danh sách file quá chặt khiến Codex không được sửa một test đã cũ (D4a-3 đạt 94/95 test). Phải thêm follow-up D4a-4 để cập nhật test đó.
 
 ### Cách kiểm tra code do AI sinh
 
-1. Sau mỗi đợt chạy `testDebugUnitTest assembleDebug lintDebug`. Số test tăng dần từ 50 (D2) lên 109 (D4c).
+1. Chạy `testDebugUnitTest assembleDebug lintDebug` sau các đợt. Số test tăng từ 33 (D1) lên 50 (D2) và 109 (D4c).
 2. Toán và logic (camera, hit-test, trạng thái phòng, bộ lọc, reducer, vị trí nút Reset) đều có unit test JVM. Các test này kiểm cả trường hợp biên: chạm sát mép, tiết trùng biên, khung giờ đã qua, bộ lọc ra 0 kết quả.
-3. Đọc diff trước khi commit và kiểm tra các điểm brief yêu cầu giữ nguyên (ví dụ không cấp phát trong `onDraw`, logic đo header sheet).
-4. Cài APK lên điện thoại thật và chạy acceptance criteria trong `docs/PLAN.md` mục 6 ở cả hai hướng màn hình.
+3. Claude review code của Codex, viết follow-up khi có lỗi (ví dụ lỗi dung sai hit-test ở D2-1, lỗi nhấp nháy ở E2-1).
+4. Cài APK lên điện thoại thật để thử bố cục, cử chỉ và các chức năng vừa làm.
