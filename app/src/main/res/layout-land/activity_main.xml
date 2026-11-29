@@ -139,7 +139,11 @@
                         <androidx.recyclerview.widget.RecyclerView android:id="@+id/selectedRooms" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
                         <LinearLayout android:id="@+id/detailSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                             <TextView android:id="@+id/detailTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" android:paddingTop="12dp" />
-                            <com.example.hcmusroommap.ui.sheet.PeriodTimelineView android:id="@+id/periodTimeline" android:layout_width="match_parent" android:layout_height="64dp" />
+                            <HorizontalScrollView android:id="@+id/dayScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+                                <com.google.android.material.chip.ChipGroup android:id="@+id/dayChips" android:layout_width="wrap_content" android:layout_height="wrap_content" app:singleLine="true" app:singleSelection="true" app:selectionRequired="true" />
+                            </HorizontalScrollView>
+                            <com.example.hcmusroommap.ui.sheet.PeriodTimelineView android:id="@+id/periodTimeline" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                            <com.google.android.material.button.MaterialButton android:id="@+id/detailSelect" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="48dp" />
                             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/recent_history" android:textStyle="bold" />
                             <TextView android:id="@+id/historyRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" />
                         </LinearLayout>

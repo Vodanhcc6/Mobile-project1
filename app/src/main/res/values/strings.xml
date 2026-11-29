@@ -73,7 +73,7 @@
     <string name="type_lab">Lab</string>
     <string name="type_library">Thư viện</string>
     <string name="type_hall">Hội trường</string>
-    <string name="detail_title">%1$s · Lịch ngày %2$s</string>
+    <string name="detail_title">%1$s · %2$s</string>
     <string name="recent_history">Lịch sử 7 ngày qua</string>
     <string name="empty_history">Chưa có lịch sử</string>
     <string name="history_row">%1$s · %2$s · %3$s · %4$s</string>
@@ -85,4 +85,9 @@
     <string name="filter_title">Bộ lọc</string>
     <string name="filter_active_description">Bộ lọc, %1$d đang bật</string>
     <string name="filter_count">%1$d</string>
+    <string name="detail_remove">Bỏ chọn phòng này</string>
+    <string name="detail_add">Thêm vào phòng đã chọn</string>
+    <string name="detail_busy">Không trống ở khung giờ này</string>
+    <string name="booking_blocked">Chưa đặt được, phòng không trống ở khung giờ đã chọn: %1$s</string>
+    <string name="multiple_slots">nhiều khung giờ</string>
 </resources>

@@ -12,16 +12,55 @@ class MapReducerTest {
     private val slot = TimeSlot(testDate, 1, 1)
     private fun initial() = reducer.initial(slot, emptyList())
 
+    @Test fun pinsOnlyChangeTheirRoomAndEqualGlobalRemovesThePin() {
+        val initial = initial().copy(selectedIds = listOf("E401", "I62"))
+        val ownSlot = TimeSlot(testDate.plusDays(1), 3, 5)
+        val pinned = reducer.setRoomSlot(initial, "E401", ownSlot)
+        assertEquals(initial.selectedIds, pinned.selectedIds)
+        assertEquals(ownSlot, pinned.slotOf("E401"))
+        assertEquals(slot, pinned.slotOf("I62"))
+        assertSame(initial.statusMap, pinned.statusMap)
+        assertEquals(initial, reducer.setRoomSlot(pinned, "E401", slot))
+        assertSame(initial, reducer.setRoomSlot(initial, "unknown", ownSlot))
+    }
+
+    @Test fun globalChangePrunesOnlyUnpinnedRooms() {
+        val pinned = reducer.setRoomSlot(initial().copy(selectedIds = listOf("E401", "I62")),
+            "E401", TimeSlot(testDate.plusDays(1), 2, 4))
+        val bookings = listOf("E401", "I62").map { Booking(it, testDate, 8, 8, BookingOwner.OTHER, "Test") }
+        val result = reducer.withSlot(pinned, TimeSlot(testDate, 8, 8), bookings)
+        assertEquals(listOf("E401"), result.state.selectedIds)
+        assertEquals(pinned.roomSlots, result.state.roomSlots)
+        assertEquals(listOf(Effect.SelectionPruned(listOf("I62"))), result.effects)
+        assertEquals(RoomStatus.BOOKED, result.state.statusMap["E401"])
+    }
+
+    @Test fun selectionAndInfoUseOwnSlotWhileFilterAndDeselectionRulesStayTheSame() {
+        val bookings = listOf(Booking("E401", testDate, 1, 1, BookingOwner.OTHER, "Test"))
+        val busy = reducer.initial(slot, bookings)
+        val ownSlot = TimeSlot(testDate.plusDays(1), 2, 4)
+        val pinned = reducer.setRoomSlot(busy, "E401", ownSlot)
+        assertEquals(listOf("E401"), reducer.toggleRoom(pinned, "E401", bookings).state.selectedIds)
+        val filtered = reducer.toggleRoom(pinned.copy(matchingIds = emptySet()), "E401", bookings)
+        assertTrue(filtered.state.selectedIds.isEmpty())
+        assertEquals(listOf(Effect.ShowRoomInfo("E401", RoomStatus.FREE)), filtered.effects)
+        val ownBusy = bookings + Booking("E401", ownSlot.date, 3, 3, BookingOwner.OTHER, "Test")
+        val blocked = reducer.toggleRoom(pinned, "E401", ownBusy)
+        assertEquals(listOf(Effect.ShowRoomInfo("E401", RoomStatus.BOOKED)), blocked.effects)
+        assertTrue(reducer.toggleRoom(pinned.copy(selectedIds = listOf("E401"), matchingIds = emptySet()),
+            "E401", ownBusy).state.selectedIds.isEmpty())
+    }
+
     @Test fun togglePreservesOrderStatusAndNeverDuplicates() {
         val initial = initial()
-        var state = reducer.toggleRoom(initial, "E401").state
-        state = reducer.toggleRoom(state, "I62").state
+        var state = reducer.toggleRoom(initial, "E401", emptyList()).state
+        state = reducer.toggleRoom(state, "I62", emptyList()).state
         assertEquals(listOf("E401", "I62"), state.selectedIds)
-        state = reducer.toggleRoom(state, "E401").state
-        state = reducer.toggleRoom(state, "E401").state
+        state = reducer.toggleRoom(state, "E401", emptyList()).state
+        state = reducer.toggleRoom(state, "E401", emptyList()).state
         assertEquals(listOf("I62", "E401"), state.selectedIds)
         repeat(100) { i ->
-            state = reducer.toggleRoom(state, "B44").state
+            state = reducer.toggleRoom(state, "B44", emptyList()).state
             assertEquals(i % 2 == 0, "B44" in state.selectedIds)
             assertEquals(state.selectedIds.size, state.selectedIds.distinct().size)
             assertSame(initial.statusMap, state.statusMap)
@@ -29,7 +68,7 @@ class MapReducerTest {
     }
 
     @Test fun emptyCombinedFiltersKeepSelectionDetailAndExpandedSheet() {
-        val selected = reducer.toggleRoom(initial(), "E401").state.copy(sheetExpanded = true)
+        val selected = reducer.toggleRoom(initial(), "E401", emptyList()).state.copy(sheetExpanded = true)
         val filtered = reducer.setFilter(selected, FilterCriteria(buildingIds = setOf("I"),
             types = setOf(RoomType.COMPUTER_LAB), statuses = setOf(RoomStatus.BOOKED), query = "i6"))
         assertTrue(filtered.matchingIds!!.isEmpty())
@@ -40,11 +79,11 @@ class MapReducerTest {
     @Test fun blockedStatusesEmitInfoAndOnlyChangeDetail() {
         for (status in listOf(RoomStatus.BOOKED, RoomStatus.MINE, RoomStatus.UNAVAILABLE)) {
             val state = initial().let { it.copy(statusMap = it.statusMap + ("E401" to status)) }
-            val result = reducer.toggleRoom(state, "E401")
+            val result = reducer.toggleRoom(state, "E401", emptyList())
             assertEquals(state.copy(detailRoomId = "E401"), result.state)
             assertEquals(listOf(Effect.ShowRoomInfo("E401", status)), result.effects)
             val selected = state.copy(selectedIds = listOf("E401"))
-            assertTrue(reducer.toggleRoom(selected, "E401").state.selectedIds.isEmpty())
+            assertTrue(reducer.toggleRoom(selected, "E401", emptyList()).state.selectedIds.isEmpty())
         }
     }
 
@@ -65,8 +104,8 @@ class MapReducerTest {
         assertNull(reducer.exitFocus(reducer.focusBuilding(initial, "I")).focusedBuildingId)
         assertSame(initial, reducer.focusBuilding(initial, "unknown"))
         val filtered = initial.copy(matchingIds = emptySet())
-        assertEquals(filtered.copy(detailRoomId = "E401"), reducer.toggleRoom(filtered, "E401").state)
-        assertTrue(reducer.toggleRoom(filtered.copy(selectedIds = listOf("E401")), "E401").state.selectedIds.isEmpty())
+        assertEquals(filtered.copy(detailRoomId = "E401"), reducer.toggleRoom(filtered, "E401", emptyList()).state)
+        assertTrue(reducer.toggleRoom(filtered.copy(selectedIds = listOf("E401")), "E401", emptyList()).state.selectedIds.isEmpty())
     }
 
     @Test fun filtersMatchEachCriterionAndCombineWithAnd() {
@@ -100,15 +139,15 @@ class MapReducerTest {
 
     @Test fun freeAndBookedTapsSetDetailAndUnknownIdsAreIgnored() {
         val state = initial()
-        val free = reducer.toggleRoom(state, "E401").state
+        val free = reducer.toggleRoom(state, "E401", emptyList()).state
         assertEquals("E401", free.detailRoomId)
         assertEquals(listOf("E401"), free.selectedIds)
         val booked = free.copy(statusMap = free.statusMap + ("I62" to RoomStatus.BOOKED))
-        val result = reducer.toggleRoom(booked, "I62")
+        val result = reducer.toggleRoom(booked, "I62", emptyList())
         assertEquals("I62", result.state.detailRoomId)
         assertEquals(booked.selectedIds, result.state.selectedIds)
         assertEquals("E401", reducer.setDetailRoom(result.state, "E401").detailRoomId)
         assertSame(state, reducer.setDetailRoom(state, "unknown"))
-        assertSame(state, reducer.toggleRoom(state, "unknown").state)
+        assertSame(state, reducer.toggleRoom(state, "unknown", emptyList()).state)
     }
 }

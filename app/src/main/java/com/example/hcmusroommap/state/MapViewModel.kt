@@ -51,12 +51,17 @@ class MapViewModel(
         savedState[RESET_FAB] = floatArrayOf(p.side.toFloat(), p.fraction)
     }
 
-    fun toggleRoom(id: String) = accept(reducer.toggleRoom(state.value, id))
+    fun toggleRoom(id: String) = accept(reducer.toggleRoom(state.value, id, repository.bookings))
     fun focusBuilding(id: String) = accept(Reduction(reducer.focusBuilding(state.value, id)))
     fun exitFocus() = accept(Reduction(reducer.exitFocus(state.value)))
     fun setSlot(slot: TimeSlot) = accept(reducer.withSlot(state.value, slot, repository.bookings))
     fun withSlot(slot: TimeSlot) = setSlot(slot)
     fun resetSlot() = setSlot(defaultSlot())
+    fun setRoomSlot(id: String, slot: TimeSlot) {
+        val today = LocalDate.now(clock)
+        if (slot.date < today || slot.date > today.plusDays(13) || repository.campus.roomById(id) == null) return
+        accept(Reduction(reducer.setRoomSlot(state.value, id, slot)))
+    }
     fun removeSelected(id: String) = accept(Reduction(reducer.removeSelected(state.value, id)))
     fun setFilter(criteria: FilterCriteria) = accept(Reduction(reducer.setFilter(state.value, criteria)))
     fun setDetailRoom(id: String) = accept(Reduction(reducer.setDetailRoom(state.value, id)))
@@ -66,19 +71,30 @@ class MapViewModel(
         val current = state.value
         val today = LocalDate.now(clock)
         val period = Periods.currentPeriod(LocalTime.now(clock)) ?: 13
-        if (current.slot.date < today || (current.slot.date == today && current.slot.endPeriod < period)) {
+        if (current.selectedIds.isEmpty()) return
+        if (current.selectedIds.any {
+                val slot = current.slotOf(it)
+                slot.date < today || (slot.date == today && slot.endPeriod < period)
+            }) {
             mutableEffects.tryEmit(Effect.PastSlotRejected)
             return
         }
-        if (current.selectedIds.isEmpty()) return
-        repository.addMyBookings(current.selectedIds, current.slot, MOCK_PURPOSE)
+        val bookings = repository.bookings
+        val blocked = current.selectedIds.filter {
+            StatusResolver.status(repository.campus.roomById(it)!!, current.slotOf(it), bookings) != RoomStatus.FREE
+        }
+        if (blocked.isNotEmpty()) {
+            mutableEffects.tryEmit(Effect.BookingBlocked(blocked.map { repository.campus.roomById(it)!!.code }))
+            return
+        }
+        current.selectedIds.forEach { repository.addMyBookings(listOf(it), current.slotOf(it), MOCK_PURPOSE) }
         savedState[BOOKINGS] = ArrayList(repository.bookings.filter { it.owner == BookingOwner.ME }.map {
             "${it.roomId}|${it.date}|${it.startPeriod}|${it.endPeriod}"
         }.distinct())
         val next = reducer.withSlot(current.copy(selectedIds = emptyList()), current.slot, repository.bookings).state
         accept(Reduction(next, listOf(Effect.BookingCompleted(current.selectedIds.map {
             repository.campus.roomById(it)!!.code
-        }, current.slot))))
+        }, current.selectedIds.map(current::slotOf).distinct().singleOrNull()))))
     }
     fun saveCamera(snapshot: CameraSnapshot) {
         savedState[CAMERA] = floatArrayOf(snapshot.centerWorldX, snapshot.centerWorldY, snapshot.relScale)
@@ -98,11 +114,17 @@ class MapViewModel(
     }
 
     private fun withDetail(state: MapState): MapState {
-        val room = state.detailRoomId?.let { repository.campus.roomById(it) } ?: return state
+        val retained = state.copy(roomSlots = state.roomSlots.filterKeys { it in state.selectedIds || it == state.detailRoomId },
+            selectedStatuses = state.selectedIds.associateWith {
+                StatusResolver.status(repository.campus.roomById(it)!!, state.slotOf(it), repository.bookingsFor(it))
+            })
+        val room = retained.detailRoomId?.let { repository.campus.roomById(it) }
+            ?: return retained.copy(detailStatus = null, detailPeriods = emptyList(), detailHistory = emptyList())
         val bookings = repository.bookingsFor(room.id)
         val today = LocalDate.now(clock)
-        return state.copy(detailPeriods = (1..12).map {
-            StatusResolver.status(room, TimeSlot(state.slot.date, it, it), bookings)
+        val slot = retained.slotOf(room.id)
+        return retained.copy(detailStatus = StatusResolver.status(room, slot, bookings), detailPeriods = (1..12).map {
+            StatusResolver.status(room, TimeSlot(slot.date, it, it), bookings)
         }, detailHistory = bookings.filter { it.date >= today.minusDays(6) && it.date <= today }
             .sortedWith(compareByDescending<com.example.hcmusroommap.domain.model.Booking> { it.date }
                 .thenByDescending { it.startPeriod }.thenByDescending { it.endPeriod }).take(20))
@@ -124,8 +146,16 @@ class MapViewModel(
                 savedState.get<Int>(START) ?: 1, savedState.get<Int>(END) ?: 1)
         }.getOrDefault(fallback)
         val initial = reducer.initial(slot, repository.bookings)
+        val pins = (savedState.get<Any?>(ROOM_SLOTS) as? List<*>).orEmpty().mapNotNull { encoded ->
+            runCatching {
+                val parts = (encoded as String).split('|')
+                require(parts.size == 4 && repository.campus.roomById(parts[0]) != null)
+                val pin = TimeSlot(LocalDate.parse(parts[1]), parts[2].toInt(), parts[3].toInt())
+                parts[0] to pin
+            }.getOrNull()
+        }.toMap()
         val restored = initial.copy(selectedIds = savedState.get<ArrayList<String>>(SELECTED).orEmpty()
-            .distinct().filter { initial.statusMap[it] == RoomStatus.FREE },
+            .distinct().filter { it in pins || initial.statusMap[it] == RoomStatus.FREE }, roomSlots = pins,
             focusedBuildingId = savedState.get<String>(FOCUS)?.takeIf { repository.campus.building(it) != null },
             detailRoomId = savedState.get<String>(DETAIL)?.takeIf { repository.campus.roomById(it) != null },
             sheetExpanded = savedState[SHEET] ?: false)
@@ -139,6 +169,9 @@ class MapViewModel(
 
     private fun persist(state: MapState) {
         savedState[SELECTED] = ArrayList(state.selectedIds)
+        savedState[ROOM_SLOTS] = ArrayList(state.roomSlots.map { (id, slot) ->
+            "$id|${slot.date}|${slot.startPeriod}|${slot.endPeriod}"
+        })
         savedState[FOCUS] = state.focusedBuildingId
         savedState[DATE] = state.slot.date.toString()
         savedState[START] = state.slot.startPeriod
@@ -175,6 +208,7 @@ class MapViewModel(
         const val STATUSES = "filterStatuses"
         const val QUERY = "filterQuery"
         const val BOOKINGS = "myBookings"
+        const val ROOM_SLOTS = "roomSlots"
         private const val MOCK_PURPOSE = "Đặt phòng mẫu"
     }
 }

@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         val resetButton = ResetButtonController(binding.resetView, viewModel.resetButtonPosition,
             viewModel::saveResetButtonPosition)
         sheetController = SheetController(this, binding, viewModel, labels, legend::sizeOverlays,
-            resetButton, legend::renderPanel)
+            resetButton, legend::renderPanel, today = { LocalDate.now(clock) })
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // BottomSheetBehavior positions against the full parent bottom, ignoring parent padding.
@@ -124,8 +124,10 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         val message = when (effect) {
             is Effect.SelectionPruned -> getString(R.string.selection_pruned, effect.codes.size, effect.codes.joinToString(", "))
             Effect.PastSlotRejected -> getString(R.string.booking_past)
+            is Effect.BookingBlocked -> getString(R.string.booking_blocked, effect.codes.joinToString(", "))
             is Effect.BookingCompleted -> getString(R.string.booking_completed, effect.codes.size,
-                effect.codes.joinToString(", "), labels.periodLabel(effect.slot.startPeriod, effect.slot.endPeriod))
+                effect.codes.joinToString(", "), effect.slot?.let { labels.periodLabel(it.startPeriod, it.endPeriod) }
+                    ?: getString(R.string.multiple_slots))
             is Effect.ShowRoomInfo -> {
                 val status = getString(when (effect.status) {
                     RoomStatus.FREE -> R.string.status_free
@@ -134,7 +136,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
                     RoomStatus.UNAVAILABLE -> R.string.status_unavailable
                 })
                 val code = viewModel.repository.campus.roomById(effect.id)?.code ?: effect.id
-                val slot = viewModel.state.value.slot
+                val slot = viewModel.state.value.slotOf(effect.id)
                 val bookings = if (effect.status == RoomStatus.BOOKED || effect.status == RoomStatus.MINE)
                     viewModel.repository.bookingsFor(effect.id).filter {
                         slot.overlaps(it) && (effect.status != RoomStatus.MINE || it.owner == BookingOwner.ME)
@@ -163,6 +165,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
         binding.root.doOnPreDraw { binding.campusMap.resetView() }
     }
     fun applySlot(slot: TimeSlot) = topBar.applySlot(slot)
+    fun applyRoomSlot(roomId: String, slot: TimeSlot) = viewModel.setRoomSlot(roomId, slot)
 
     override fun onDestroy() {
         topBar.dispose()

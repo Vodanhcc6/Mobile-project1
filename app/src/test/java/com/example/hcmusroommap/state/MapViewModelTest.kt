@@ -9,6 +9,7 @@ import com.example.hcmusroommap.domain.model.TimeSlot
 import com.example.hcmusroommap.domain.model.BookingOwner
 import com.example.hcmusroommap.domain.model.RoomType
 import com.example.hcmusroommap.domain.FilterCriteria
+import com.example.hcmusroommap.domain.StatusResolver
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -28,11 +29,218 @@ import org.json.JSONObject
 class MapViewModelTest {
     private fun clock(utc: String) = Clock.fixed(Instant.parse(utc), ZoneId.of("Asia/Ho_Chi_Minh"))
     private fun repository() = CampusRepository(campusJson(), BookingGenerator(), testDate)
+    private fun quietRepository(): CampusRepository {
+        val json = JSONObject(campusJson())
+        val buildings = json.getJSONArray("buildings")
+        for (i in 0 until buildings.length()) buildings.getJSONObject(i).put("busyRate", 0.0)
+        return CampusRepository(json.toString(), BookingGenerator(), testDate)
+    }
 
     private fun effectFrom(vm: MapViewModel, action: () -> Unit): Effect = runBlocking {
         val effect = async(start = CoroutineStart.UNDISPATCHED) { vm.effects.first() }
         action()
         withTimeout(1000) { effect.await() }
+    }
+
+    @Test fun differentRoomSlotsAreBookedIndividuallyAndOnlyDetailPinRemains() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val global = vm.state.value
+        val first = TimeSlot(testDate.plusDays(1), 2, 4)
+        val second = TimeSlot(testDate.plusDays(2), 7, 9)
+        vm.toggleRoom("E401")
+        vm.setRoomSlot("E401", first)
+        vm.toggleRoom("I62")
+        vm.setRoomSlot("I62", second)
+        assertEquals(global.slot, vm.state.value.slot)
+        assertEquals(global.statusMap, vm.state.value.statusMap)
+        assertEquals(global.occupancy, vm.state.value.occupancy)
+        assertEquals(global.campusOccupancy, vm.state.value.campusOccupancy)
+        assertEquals(Effect.BookingCompleted(listOf("E401", "I62"), null), effectFrom(vm, vm::bookSelected))
+        assertTrue(vm.state.value.selectedIds.isEmpty())
+        assertTrue(vm.state.value.selectedStatuses.isEmpty())
+        assertEquals(mapOf("I62" to second), vm.state.value.roomSlots)
+        assertEquals(RoomStatus.MINE, vm.state.value.detailStatus)
+        for ((id, slot) in mapOf("E401" to first, "I62" to second)) {
+            val booking = vm.repository.bookingsFor(id).single()
+            assertEquals(slot.date, booking.date)
+            assertEquals(slot.startPeriod, booking.startPeriod)
+            assertEquals(slot.endPeriod, booking.endPeriod)
+            assertEquals(BookingOwner.ME, booking.owner)
+        }
+        assertEquals(global.statusMap, vm.state.value.statusMap)
+    }
+
+    @Test fun commonPinnedSlotIsCarriedByBookingCompleted() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val slot = TimeSlot(testDate.plusDays(1), 3, 5)
+        for (id in listOf("E401", "I62")) { vm.toggleRoom(id); vm.setRoomSlot(id, slot) }
+        assertEquals(Effect.BookingCompleted(listOf("E401", "I62"), slot), effectFrom(vm, vm::bookSelected))
+    }
+
+    @Test fun globalChangeKeepsPinnedAndPrunesUnpinnedSelection() {
+        val repo = quietRepository()
+        val vm = MapViewModel(repo, clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.toggleRoom("E401")
+        val ownSlot = TimeSlot(testDate.plusDays(1), 2, 3)
+        vm.setRoomSlot("E401", ownSlot)
+        vm.toggleRoom("I62")
+        val global = TimeSlot(testDate, 9, 10)
+        repo.addMyBookings(listOf("E401", "I62"), global, "Conflict")
+        assertEquals(Effect.SelectionPruned(listOf("I62")), effectFrom(vm) { vm.setSlot(global) })
+        assertEquals(listOf("E401"), vm.state.value.selectedIds)
+        assertEquals(ownSlot, vm.state.value.slotOf("E401"))
+        assertEquals(RoomStatus.MINE, vm.state.value.statusMap["E401"])
+        assertEquals(RoomStatus.FREE, vm.state.value.selectedStatuses["E401"])
+    }
+
+    @Test fun busyAtOwnSlotBlocksWholeBookingWithoutChangingStateOrBookings() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val conflict = vm.repository.bookings.first { it.date > testDate &&
+            vm.state.value.statusMap[it.roomId] == RoomStatus.FREE }
+        val other = vm.state.value.statusMap.entries.first { it.value == RoomStatus.FREE && it.key != conflict.roomId }.key
+        vm.toggleRoom(other)
+        vm.toggleRoom(conflict.roomId)
+        vm.setRoomSlot(conflict.roomId, TimeSlot(conflict.date, conflict.startPeriod, conflict.endPeriod))
+        assertEquals(RoomStatus.BOOKED, vm.state.value.selectedStatuses[conflict.roomId])
+        assertEquals(RoomStatus.BOOKED, vm.state.value.detailStatus)
+        val before = vm.state.value
+        val bookings = vm.repository.bookings
+        assertEquals(Effect.BookingBlocked(listOf(conflict.roomId)), effectFrom(vm, vm::bookSelected))
+        assertSame(before, vm.state.value)
+        assertEquals(bookings, vm.repository.bookings)
+        assertEquals(2, vm.state.value.selectedIds.size)
+    }
+
+    @Test fun bookingRechecksAvailabilityEvenWhenCachedSelectedStatusWasFree() {
+        val repo = quietRepository()
+        val vm = MapViewModel(repo, clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.toggleRoom("E401")
+        val slot = TimeSlot(testDate.plusDays(1), 2, 4)
+        vm.setRoomSlot("E401", slot)
+        vm.toggleRoom("I62")
+        repo.addMyBookings(listOf("E401"), slot, "Conflict")
+        val before = vm.state.value
+        val bookings = repo.bookings
+        assertEquals(Effect.BookingBlocked(listOf("E401")), effectFrom(vm, vm::bookSelected))
+        assertSame(before, vm.state.value)
+        assertEquals(bookings, repo.bookings)
+    }
+
+    @Test fun anyPastRoomSlotRejectsAllRoomsEvenWithFutureGlobalSlot() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.setSlot(TimeSlot(testDate.plusDays(1), 1, 1))
+        vm.toggleRoom("E401")
+        vm.setRoomSlot("E401", TimeSlot(testDate, 1, 7))
+        vm.toggleRoom("I62")
+        val before = vm.state.value
+        assertEquals(Effect.PastSlotRejected, effectFrom(vm, vm::bookSelected))
+        assertSame(before, vm.state.value)
+        assertTrue(vm.repository.bookings.isEmpty())
+    }
+
+    @Test fun pastGlobalSlotDoesNotBlockFuturePinnedRoom() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.setSlot(TimeSlot(testDate.minusDays(1), 1, 1))
+        vm.setDetailRoom("E401")
+        val slot = TimeSlot(testDate.plusDays(1), 2, 3)
+        vm.setRoomSlot("E401", slot)
+        vm.toggleRoom("E401")
+        assertEquals(Effect.BookingCompleted(listOf("E401"), slot), effectFrom(vm, vm::bookSelected))
+    }
+
+    @Test fun globalBusyRoomCanBeSelectedAtFreePinAndDetailPeriodsFollowItsDate() {
+        val vm = MapViewModel(repository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val room = vm.repository.campus.allRooms.first { room ->
+            vm.state.value.statusMap[room.id] == RoomStatus.BOOKED && (1..12).any {
+                StatusResolver.status(room, TimeSlot(testDate.plusDays(1), it, it), vm.repository.bookings) == RoomStatus.FREE
+            }
+        }
+        val period = (1..12).first {
+            StatusResolver.status(room, TimeSlot(testDate.plusDays(1), it, it), vm.repository.bookings) == RoomStatus.FREE
+        }
+        val slot = TimeSlot(testDate.plusDays(1), period, period)
+        vm.setDetailRoom(room.id)
+        vm.setRoomSlot(room.id, slot)
+        assertEquals((1..12).map {
+            StatusResolver.status(room, TimeSlot(slot.date, it, it), vm.repository.bookings)
+        }, vm.state.value.detailPeriods)
+        assertEquals(RoomStatus.FREE, vm.state.value.detailStatus)
+        vm.toggleRoom(room.id)
+        assertEquals(listOf(room.id), vm.state.value.selectedIds)
+        assertEquals(RoomStatus.FREE, vm.state.value.selectedStatuses[room.id])
+        assertEquals(RoomStatus.BOOKED, vm.state.value.statusMap[room.id])
+    }
+
+    @Test fun orphanPinsDropWhileSelectedOrDetailPinsStayAndEqualGlobalUnpins() {
+        val saved = SavedStateHandle()
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), saved)
+        val pin = TimeSlot(testDate.plusDays(1), 3, 5)
+        vm.setDetailRoom("E401")
+        vm.setRoomSlot("E401", pin)
+        vm.setDetailRoom("I62")
+        assertTrue(vm.state.value.roomSlots.isEmpty())
+        vm.setRoomSlot("I62", pin)
+        vm.toggleRoom("I62")
+        vm.setDetailRoom("E401")
+        assertEquals(mapOf("I62" to pin), vm.state.value.roomSlots)
+        vm.removeSelected("I62")
+        assertTrue(vm.state.value.roomSlots.isEmpty())
+        vm.setRoomSlot("E401", pin)
+        vm.toggleRoom("E401")
+        vm.setRoomSlot("E401", vm.state.value.slot)
+        assertTrue(vm.state.value.roomSlots.isEmpty())
+        assertEquals(listOf("E401"), vm.state.value.selectedIds)
+        assertTrue(saved.get<ArrayList<String>>(MapViewModel.ROOM_SLOTS)!!.isEmpty())
+    }
+
+    @Test fun invalidDatesAndUnknownRoomsAreIgnoredAndLastDayIsAllowed() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.setDetailRoom("E401")
+        val before = vm.state.value
+        vm.setRoomSlot("E401", TimeSlot(testDate.minusDays(1), 1, 1))
+        vm.setRoomSlot("E401", TimeSlot(testDate.plusDays(14), 1, 1))
+        vm.setRoomSlot("unknown", TimeSlot(testDate, 1, 1))
+        assertSame(before, vm.state.value)
+        val last = TimeSlot(testDate.plusDays(13), 12, 12)
+        vm.setRoomSlot("E401", last)
+        assertEquals(last, vm.state.value.slotOf("E401"))
+    }
+
+    @Test fun pinsSurviveSaveRestoreAndBusyPinnedSelectionIsKept() {
+        val handle = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val first = MapViewModel(quietRepository(), time, handle)
+        first.toggleRoom("E401")
+        val pin = TimeSlot(testDate.plusDays(1), 2, 4)
+        first.setRoomSlot("E401", pin)
+        val encoded = "E401|${pin.date}|2|4"
+        assertEquals(listOf(encoded), handle.get<ArrayList<String>>(MapViewModel.ROOM_SLOTS))
+        val copy = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+        assertEquals(first.state.value, MapViewModel(quietRepository(), time, copy).state.value)
+        handle[MapViewModel.ROOM_SLOTS] = arrayListOf(encoded, "garbage", "unknown|${pin.date}|1|1",
+            "I62|bad-date|1|1", "I62|${pin.date}|0|13", "I62|${pin.date}|4|2", "I62|${pin.date}|1|1|extra")
+        handle[MapViewModel.SELECTED] = arrayListOf("E401", "I62", "unknown")
+        val repo = quietRepository()
+        repo.addMyBookings(listOf("E401", "I62"), first.state.value.slot, "Global conflict")
+        repo.addMyBookings(listOf("E401"), pin, "Own conflict")
+        val restored = MapViewModel(repo, time, handle)
+        assertEquals(mapOf("E401" to pin), restored.state.value.roomSlots)
+        assertEquals(listOf("E401"), restored.state.value.selectedIds)
+        assertEquals(RoomStatus.MINE, restored.state.value.selectedStatuses["E401"])
+        val before = restored.state.value
+        assertEquals(Effect.BookingBlocked(listOf("E401")), effectFrom(restored, restored::bookSelected))
+        assertSame(before, restored.state.value)
+    }
+
+    @Test fun restoredPastPinIsKeptSoBookingRejectsItAfterDayChanges() {
+        val saved = SavedStateHandle(mapOf(MapViewModel.SELECTED to arrayListOf("E401"),
+            MapViewModel.ROOM_SLOTS to arrayListOf("E401|${testDate.minusDays(1)}|1|1")))
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), saved)
+        assertEquals(listOf("E401"), vm.state.value.selectedIds)
+        assertEquals(testDate.minusDays(1), vm.state.value.slotOf("E401").date)
+        val before = vm.state.value
+        assertEquals(Effect.PastSlotRejected, effectFrom(vm, vm::bookSelected))
+        assertSame(before, vm.state.value)
     }
 
     @Test fun rapidRepeatedTapsKeepParityAndUniqueSavedRows() {

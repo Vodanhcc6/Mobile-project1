@@ -37,7 +37,10 @@ class PeriodPickerDialog : DialogFragment() {
         return MaterialAlertDialogBuilder(context).setTitle(R.string.choose_periods).setView(content)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.apply) { _, _ ->
-                (requireActivity() as MainActivity).applySlot(TimeSlot(LocalDate.parse(requireArguments().getString("date")), start, end))
+                val activity = requireActivity() as MainActivity
+                val slot = TimeSlot(LocalDate.parse(requireArguments().getString("date")), start, end)
+                val roomId = requireArguments().getString("roomId")
+                if (roomId == null) activity.applySlot(slot) else activity.applyRoomSlot(roomId, slot)
             }.create()
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -45,9 +48,10 @@ class PeriodPickerDialog : DialogFragment() {
         super.onSaveInstanceState(outState)
     }
     companion object {
-        fun create(slot: TimeSlot) = PeriodPickerDialog().apply {
+        fun create(slot: TimeSlot, roomId: String? = null) = PeriodPickerDialog().apply {
             arguments = Bundle().apply {
                 putString("date", slot.date.toString()); putInt("start", slot.startPeriod); putInt("end", slot.endPeriod)
+                putString("roomId", roomId)
             }
         }
     }

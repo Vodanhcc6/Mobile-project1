@@ -13,7 +13,7 @@ import com.example.hcmusroommap.R
 import com.google.android.material.button.MaterialButton
 
 data class SelectedRoomRow(val id: String, val code: String, val description: String, val hidden: Boolean,
-    val title: String = code)
+    val title: String = code, val unavailable: Boolean = false)
 
 class SelectedRoomAdapter(private val locate: (String) -> Unit, private val remove: (String) -> Unit) :
     ListAdapter<SelectedRoomRow, SelectedRoomAdapter.Holder>(object : DiffUtil.ItemCallback<SelectedRoomRow>() {
@@ -45,6 +45,7 @@ class SelectedRoomAdapter(private val locate: (String) -> Unit, private val remo
         holder.description.text = item.description
         holder.hidden.isVisible = item.hidden
         val context = holder.row.context
+        holder.description.setTextColor(context.getColor(if (item.unavailable) R.color.map_booked_mark else R.color.map_text))
         holder.row.contentDescription = if (item.hidden) context.getString(R.string.room_info,
             item.description, context.getString(R.string.hidden_by_filter)) else item.description
         holder.remove.contentDescription = context.getString(R.string.remove_room, item.title)

@@ -27,16 +27,17 @@ class MapLabels(private val context: Context) : SheetSummary.Strings {
     })
     fun periodLabel(start: Int, end: Int): String = periodLabels.label(start, end)
     fun periods(start: Int, end: Int): String = periodLabels.withTimes(start, end)
-    fun slot(slot: TimeSlot, today: LocalDate): String {
-        val date = slot.date.format(dateFormat)
-        val day = when (slot.date) {
+    fun day(dateValue: LocalDate, today: LocalDate): String {
+        val date = dateValue.format(dateFormat)
+        return when (dateValue) {
             today -> context.getString(R.string.today_date, date)
             today.plusDays(1) -> context.getString(R.string.tomorrow_date, date)
-            else -> if (slot.date.dayOfWeek.value == 7) context.getString(R.string.sunday_date, date)
-                else context.getString(R.string.weekday_date, slot.date.dayOfWeek.value + 1, date)
+            else -> if (dateValue.dayOfWeek.value == 7) context.getString(R.string.sunday_date, date)
+                else context.getString(R.string.weekday_date, dateValue.dayOfWeek.value + 1, date)
         }
-        return context.getString(R.string.slot_label, day, periods(slot.startPeriod, slot.endPeriod))
     }
+    fun slot(slot: TimeSlot, today: LocalDate): String = context.getString(R.string.slot_label,
+        day(slot.date, today), periods(slot.startPeriod, slot.endPeriod))
     override fun occupancy(scope: String?, used: Int, total: Int) = context.getString(
         R.string.occupancy_summary, scope ?: context.getString(R.string.campus_scope), used, total)
     override fun room(room: Room, buildingName: String, status: RoomStatus) =

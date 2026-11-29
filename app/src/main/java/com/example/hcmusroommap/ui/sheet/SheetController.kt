@@ -17,9 +17,12 @@ import com.example.hcmusroommap.state.MapState
 import com.example.hcmusroommap.state.MapViewModel
 import com.example.hcmusroommap.state.SheetSummary
 import com.example.hcmusroommap.ui.MapLabels
+import com.example.hcmusroommap.ui.PeriodPickerDialog
 import com.example.hcmusroommap.ui.controls.FabBounds
 import com.example.hcmusroommap.ui.controls.ResetButtonController
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.chip.Chip
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 class SheetController(
@@ -30,6 +33,7 @@ class SheetController(
     private val sizeLegend: (Int, Int, Int, Int, Int) -> Unit,
     private val resetButton: ResetButtonController,
     private val onPanelExpandedChanged: (Boolean) -> Unit,
+    private val today: () -> LocalDate,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM")
     private var sheet: BottomSheetBehavior<FrameLayout>? = null
@@ -39,6 +43,9 @@ class SheetController(
     private var mapInsetTop = -1
     private var mapInsetBottom = -1
     private var navigationInset = 0
+    private var chipToday: LocalDate? = null
+    private val dayChipViews = mutableListOf<Chip>()
+    private var checkingDay = false
 
     val isExpanded: Boolean get() = sheet?.state == BottomSheetBehavior.STATE_EXPANDED
 
@@ -75,6 +82,28 @@ class SheetController(
         }
         binding.sheetHeader.setOnClickListener { viewModel.setSheetExpanded(!viewModel.state.value.sheetExpanded) }
         binding.bookSelected.setOnClickListener { viewModel.bookSelected() }
+        binding.detailSelect.setOnClickListener { viewModel.state.value.detailRoomId?.let(viewModel::toggleRoom) }
+        binding.dayChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (!checkingDay) {
+                val chip = dayChipViews.firstOrNull { it.id in checkedIds }
+                val state = viewModel.state.value
+                val id = state.detailRoomId
+                if (id != null && chip != null)
+                    viewModel.setRoomSlot(id, state.slotOf(id).copy(date = chip.tag as LocalDate))
+            }
+        }
+        binding.periodTimeline.onRangeSelected = { start, end ->
+            val state = viewModel.state.value
+            state.detailRoomId?.let { id ->
+                viewModel.setRoomSlot(id, state.slotOf(id).copy(startPeriod = start, endPeriod = end))
+            }
+        }
+        binding.periodTimeline.onPickerRequested = {
+            val state = viewModel.state.value
+            state.detailRoomId?.let { id ->
+                PeriodPickerDialog.create(state.slotOf(id), id).show(activity.supportFragmentManager, "roomPeriods")
+            }
+        }
         selectedAdapter = SelectedRoomAdapter(locate = {
             viewModel.setDetailRoom(it)
             binding.campusMap.animateToRoom(it)
@@ -83,6 +112,31 @@ class SheetController(
         binding.selectedRooms.layoutManager = LinearLayoutManager(activity)
         binding.selectedRooms.adapter = selectedAdapter
         binding.selectedRooms.itemAnimator = null
+    }
+
+    private fun buildDayChips(day: LocalDate): Boolean {
+        if (chipToday == day) return false
+        checkingDay = true
+        binding.dayChips.removeAllViews()
+        dayChipViews.clear()
+        val minTouch = (48 * activity.resources.displayMetrics.density).toInt()
+        repeat(14) { offset ->
+            val date = day.plusDays(offset.toLong())
+            val chip = Chip(activity).apply {
+                id = View.generateViewId()
+                tag = date
+                text = labels.day(date, day)
+                isCheckable = true
+                minHeight = minTouch
+                chipMinHeight = minTouch.toFloat()
+                setEnsureMinTouchTargetSize(true)
+            }
+            dayChipViews.add(chip)
+            binding.dayChips.addView(chip)
+        }
+        chipToday = day
+        checkingDay = false
+        return true
     }
 
     fun render(state: MapState) {
@@ -109,13 +163,38 @@ class SheetController(
         binding.selectedHeading.isVisible = state.selectedIds.isNotEmpty()
         selectedAdapter.submitList(state.selectedIds.distinct().map { id ->
             val room = campus.roomById(id)!!
-            SelectedRoomRow(id, room.code, labels.room(room, campus.building(room.buildingId)!!.name,
-                state.statusMap.getValue(id)), state.matchingIds?.contains(id) == false, labels.roomTitle(room))
+            val status = state.selectedStatuses.getValue(id)
+            val description = labels.room(room, campus.building(room.buildingId)!!.name, status) +
+                if (id in state.roomSlots) " · ${labels.slot(state.slotOf(id), today())}" else ""
+            SelectedRoomRow(id, room.code, description, state.matchingIds?.contains(id) == false,
+                labels.roomTitle(room), status != RoomStatus.FREE)
         })
         binding.detailSection.isVisible = state.detailRoomId != null
+        val day = today()
+        val rebuiltDays = buildDayChips(day)
         state.detailRoomId?.let { id ->
-            binding.detailTitle.text = activity.getString(R.string.detail_title, labels.roomTitle(campus.roomById(id)!!), state.slot.date.format(dateFormat))
-            binding.periodTimeline.bind(state.detailPeriods, state.slot)
+            val slot = state.slotOf(id)
+            binding.detailTitle.text = activity.getString(R.string.detail_title,
+                labels.roomTitle(campus.roomById(id)!!), labels.slot(slot, day))
+            val chip = dayChipViews.firstOrNull { it.tag == slot.date }
+            checkingDay = true
+            binding.dayChips.check(chip?.id ?: View.NO_ID)
+            checkingDay = false
+            if (chip != null && (rebuiltDays || previousState?.detailRoomId != id || previousState?.slotOf(id)?.date != slot.date)) {
+                binding.dayScroll.post {
+                    binding.dayScroll.smoothScrollTo((chip.left - (binding.dayScroll.width - chip.width) / 2).coerceAtLeast(0), 0)
+                }
+            }
+            val selected = id in state.selectedIds
+            val hidden = state.matchingIds?.contains(id) == false
+            binding.detailSelect.isEnabled = selected || (state.detailStatus == RoomStatus.FREE && !hidden)
+            binding.detailSelect.setText(when {
+                selected -> R.string.detail_remove
+                hidden -> R.string.hidden_by_filter
+                state.detailStatus == RoomStatus.FREE -> R.string.detail_add
+                else -> R.string.detail_busy
+            })
+            binding.periodTimeline.bind(state.detailPeriods, slot)
             binding.historyRows.text = if (state.detailHistory.isEmpty()) activity.getString(R.string.empty_history)
                 else state.detailHistory.joinToString("\n\n") {
                     activity.getString(R.string.history_row, it.date.format(dateFormat), labels.periodLabel(it.startPeriod, it.endPeriod),

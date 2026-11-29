@@ -56,6 +56,16 @@ class SheetSummaryTest {
         assertFalse(summary.showSlot)
         assertTrue(summary.canBook)
     }
+
+    @Test fun singleSelectionUsesOwnStatus() {
+        val statusStrings = object : SheetSummary.Strings {
+            override fun occupancy(scope: String?, used: Int, total: Int) = "occupancy"
+            override fun room(room: Room, buildingName: String, status: RoomStatus) = status.name
+            override fun multiple(count: Int, capacity: Int) = "multiple"
+        }
+        val selected = state.copy(selectedIds = listOf("E401"), selectedStatuses = mapOf("E401" to RoomStatus.BOOKED))
+        assertEquals("BOOKED", SheetSummary.from(selected, campus, statusStrings).text)
+    }
     @Test fun multipleSelectionTotalsCapacityEvenIfFilteredOut() {
         val summary = SheetSummary.from(state.copy(selectedIds = listOf("E401", "C35"), matchingIds = emptySet()), campus, strings)
         assertEquals("2 phòng đã chọn · tổng sức chứa 140", summary.text)

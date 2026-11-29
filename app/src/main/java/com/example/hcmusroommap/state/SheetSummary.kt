@@ -21,7 +21,8 @@ data class SheetSummary(val text: String, val showSlot: Boolean, val canBook: Bo
                     val occupancy = building?.let { state.occupancy.getValue(it.id) } ?: state.campusOccupancy
                     strings.occupancy(building?.name, occupancy.used, occupancy.total)
                 }
-                1 -> rooms.single().let { strings.room(it, campus.building(it.buildingId)!!.name, state.statusMap.getValue(it.id)) }
+                1 -> rooms.single().let { strings.room(it, campus.building(it.buildingId)!!.name,
+                    state.selectedStatuses[it.id] ?: state.statusMap.getValue(it.id)) }
                 else -> strings.multiple(rooms.size, rooms.sumOf { it.capacity })
             }
             return SheetSummary(text, rooms.isEmpty(), rooms.isNotEmpty())
