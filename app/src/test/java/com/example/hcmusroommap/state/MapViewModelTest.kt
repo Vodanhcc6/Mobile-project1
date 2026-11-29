@@ -43,7 +43,9 @@ class MapViewModelTest {
     }
 
     @Test fun differentRoomSlotsAreBookedIndividuallyAndOnlyDetailPinRemains() {
-        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val saved = SavedStateHandle()
+        val time = clock("2026-11-25T06:45:00Z")
+        val vm = MapViewModel(quietRepository(), time, saved)
         val global = vm.state.value
         val first = TimeSlot(testDate.plusDays(1), 2, 4)
         val second = TimeSlot(testDate.plusDays(2), 7, 9)
@@ -55,7 +57,7 @@ class MapViewModelTest {
         assertEquals(global.statusMap, vm.state.value.statusMap)
         assertEquals(global.occupancy, vm.state.value.occupancy)
         assertEquals(global.campusOccupancy, vm.state.value.campusOccupancy)
-        assertEquals(Effect.BookingCompleted(listOf("E401", "I62"), null), effectFrom(vm, vm::bookSelected))
+        assertEquals(Effect.BookingCompleted(listOf("E401" to first, "I62" to second)), effectFrom(vm, vm::bookSelected))
         assertTrue(vm.state.value.selectedIds.isEmpty())
         assertTrue(vm.state.value.selectedStatuses.isEmpty())
         assertEquals(mapOf("I62" to second), vm.state.value.roomSlots)
@@ -68,13 +70,94 @@ class MapViewModelTest {
             assertEquals(BookingOwner.ME, booking.owner)
         }
         assertEquals(global.statusMap, vm.state.value.statusMap)
+        assertEquals(listOf(vm.repository.bookingsFor("E401").single(), vm.repository.bookingsFor("I62").single()),
+            vm.state.value.myBookings)
+        val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val restored = MapViewModel(quietRepository(), time, copy)
+        assertEquals(vm.state.value, restored.state.value)
+        assertEquals(vm.state.value.myBookings, restored.repository.myBookings())
+        val laterCopy = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val later = MapViewModel(quietRepository(), clock("2026-11-27T06:45:00Z"), laterCopy)
+        assertEquals(listOf(vm.repository.bookingsFor("I62").single()), later.state.value.myBookings)
+
+        val other = restored.state.value.statusMap.entries.first {
+            it.value == RoomStatus.FREE && it.key !in listOf("E401", "I62")
+        }.key
+        restored.toggleRoom(other)
+        val selection = restored.state.value.selectedIds
+        assertNotEquals("E401", restored.state.value.detailRoomId)
+        assertFalse(restored.state.value.sheetExpanded)
+        restored.openBooking("E401", first)
+        assertEquals("E401", restored.state.value.detailRoomId)
+        assertEquals(first, restored.state.value.slotOf("E401"))
+        assertEquals(RoomStatus.MINE, restored.state.value.detailStatus)
+        assertEquals((1..12).map {
+            if (it in first.startPeriod..first.endPeriod) RoomStatus.MINE else RoomStatus.FREE
+        }, restored.state.value.detailPeriods)
+        assertEquals(selection, restored.state.value.selectedIds)
+        assertTrue(restored.state.value.sheetExpanded)
     }
 
     @Test fun commonPinnedSlotIsCarriedByBookingCompleted() {
         val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
         val slot = TimeSlot(testDate.plusDays(1), 3, 5)
         for (id in listOf("E401", "I62")) { vm.toggleRoom(id); vm.setRoomSlot(id, slot) }
-        assertEquals(Effect.BookingCompleted(listOf("E401", "I62"), slot), effectFrom(vm, vm::bookSelected))
+        assertEquals(Effect.BookingCompleted(listOf("E401" to slot, "I62" to slot)), effectFrom(vm, vm::bookSelected))
+    }
+
+    @Test fun threeSelectedRoomsProduceThreeBookingEntriesInOneCall() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val slot = TimeSlot(testDate.plusDays(1), 3, 5)
+        vm.setSlot(slot)
+        val ids = vm.state.value.statusMap.filterValues { it == RoomStatus.FREE }.keys.take(3).reversed()
+        assertEquals(3, ids.size)
+        ids.forEach(vm::toggleRoom)
+        assertEquals(Effect.BookingCompleted(ids.map { vm.repository.campus.roomById(it)!!.code to slot }),
+            effectFrom(vm, vm::bookSelected))
+        assertEquals(ids.sorted(), vm.state.value.myBookings.map { it.roomId })
+        assertEquals(3, vm.repository.myBookings().size)
+    }
+
+    @Test fun upcomingBookingsExcludePastDeduplicateAndSortWithoutDetailRoom() {
+        val repo = quietRepository()
+        repo.addMyBookings(listOf("E401"), TimeSlot(testDate.minusDays(1), 1, 2), "Past")
+        val later = TimeSlot(testDate.plusDays(2), 1, 2)
+        val latePeriod = TimeSlot(testDate.plusDays(1), 7, 9)
+        val earlyPeriod = TimeSlot(testDate.plusDays(1), 2, 4)
+        repo.addMyBookings(listOf("E401"), later, "Later")
+        repo.addMyBookings(listOf("E401"), latePeriod, "Late period")
+        repo.addMyBookings(listOf("I62", "E401"), earlyPeriod, "Early period")
+        repo.addMyBookings(listOf("E401"), earlyPeriod, "Duplicate with different purpose")
+        repo.addMyBookings(listOf("I62"), TimeSlot(testDate, 1, 1), "Today")
+        val snapshot = repo.myBookings()
+        val vm = MapViewModel(repo, clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        val expected = listOf(snapshot[6], snapshot[4], snapshot[3], snapshot[2], snapshot[1])
+        assertNull(vm.state.value.detailRoomId)
+        assertEquals(expected, vm.state.value.myBookings)
+        repo.addMyBookings(listOf("I62"), later, "Another booking")
+        assertEquals(7, snapshot.size)
+        vm.setSheetExpanded(true)
+        assertEquals(expected + repo.myBookings().last(), vm.state.value.myBookings)
+    }
+
+    @Test fun openBookingIgnoresUnknownRoomAndInvalidDatesAndUnpinsGlobalSlot() {
+        val vm = MapViewModel(quietRepository(), clock("2026-11-25T06:45:00Z"), SavedStateHandle())
+        vm.toggleRoom("I62")
+        val before = vm.state.value
+        vm.openBooking("unknown", TimeSlot(testDate, 1, 1))
+        vm.openBooking("E401", TimeSlot(testDate.minusDays(1), 1, 1))
+        vm.openBooking("E401", TimeSlot(testDate.plusDays(14), 1, 1))
+        assertSame(before, vm.state.value)
+        val lastDay = TimeSlot(testDate.plusDays(13), 12, 12)
+        vm.openBooking("E401", lastDay)
+        assertEquals("E401", vm.state.value.detailRoomId)
+        assertEquals(lastDay, vm.state.value.slotOf("E401"))
+        assertEquals(before.selectedIds, vm.state.value.selectedIds)
+        assertTrue(vm.state.value.sheetExpanded)
+        vm.openBooking("E401", before.slot)
+        assertFalse("E401" in vm.state.value.roomSlots)
+        assertEquals(before.slot, vm.state.value.slotOf("E401"))
+        assertEquals(before.selectedIds, vm.state.value.selectedIds)
     }
 
     @Test fun globalChangeKeepsPinnedAndPrunesUnpinnedSelection() {
@@ -145,7 +228,7 @@ class MapViewModelTest {
         val slot = TimeSlot(testDate.plusDays(1), 2, 3)
         vm.setRoomSlot("E401", slot)
         vm.toggleRoom("E401")
-        assertEquals(Effect.BookingCompleted(listOf("E401"), slot), effectFrom(vm, vm::bookSelected))
+        assertEquals(Effect.BookingCompleted(listOf("E401" to slot)), effectFrom(vm, vm::bookSelected))
     }
 
     @Test fun globalBusyRoomCanBeSelectedAtFreePinAndDetailPeriodsFollowItsDate() {
@@ -279,7 +362,7 @@ class MapViewModelTest {
         ids.forEach(vm::toggleRoom)
         val before = vm.state.value
         val effect = effectFrom(vm, vm::bookSelected)
-        assertEquals(Effect.BookingCompleted(ids, before.slot), effect)
+        assertEquals(Effect.BookingCompleted(ids.map { it to before.slot }), effect)
         assertTrue(vm.state.value.selectedIds.isEmpty())
         ids.forEach { assertEquals(RoomStatus.MINE, vm.state.value.statusMap[it]) }
         assertEquals(before.campusOccupancy.used + 2, vm.state.value.campusOccupancy.used)

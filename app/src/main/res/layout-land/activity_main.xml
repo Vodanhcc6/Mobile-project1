@@ -137,6 +137,8 @@
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
                         <TextView android:id="@+id/selectedHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/selected_rooms" android:textStyle="bold" />
                         <androidx.recyclerview.widget.RecyclerView android:id="@+id/selectedRooms" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
+                        <TextView android:id="@+id/myBookingsHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/my_bookings_heading" android:textStyle="bold" android:visibility="gone" />
+                        <LinearLayout android:id="@+id/myBookingRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
                         <LinearLayout android:id="@+id/detailSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
                             <TextView android:id="@+id/detailTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" android:paddingTop="12dp" />
                             <HorizontalScrollView android:id="@+id/dayScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">

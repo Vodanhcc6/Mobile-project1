@@ -14,6 +14,8 @@ class CampusRepository(json: String, generator: BookingGenerator, today: LocalDa
     /** A snapshot including both generated and user bookings. */
     val bookings: List<Booking> get() = generatedBookings + myBookings
 
+    fun myBookings(): List<Booking> = myBookings.toList()
+
     /** Adds one booking per distinct room ID; availability policy belongs to the caller. */
     fun addMyBookings(roomIds: Collection<String>, slot: TimeSlot, purpose: String) {
         val ids = roomIds.toSet()

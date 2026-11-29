@@ -57,9 +57,11 @@
     <string name="no_matches">Không có phòng phù hợp với bộ lọc</string>
     <string name="book_mock">Đặt phòng (mẫu)</string>
     <string name="booking_past">Không thể đặt phòng trong khung giờ đã qua</string>
-    <string name="booking_completed">Đã đặt %1$d phòng: %2$s · %3$s</string>
+    <string name="booking_completed">Đã đặt %1$d phòng: %2$s</string>
     <string name="toggle_sheet">Mở rộng hoặc thu gọn danh sách phòng</string>
     <string name="selected_rooms">Phòng đã chọn</string>
+    <string name="my_bookings_heading">Phòng tôi đã đặt (%1$d)</string>
+    <string name="my_booking_row">★ %1$s · %2$s</string>
     <string name="hidden_by_filter">ẩn bởi bộ lọc</string>
     <string name="remove_room">Bỏ chọn %1$s</string>
     <string name="remove_symbol">✕</string>
@@ -89,5 +91,4 @@
     <string name="detail_add">Thêm vào phòng đã chọn</string>
     <string name="detail_busy">Không trống ở khung giờ này</string>
     <string name="booking_blocked">Chưa đặt được, phòng không trống ở khung giờ đã chọn: %1$s</string>
-    <string name="multiple_slots">nhiều khung giờ</string>
 </resources>

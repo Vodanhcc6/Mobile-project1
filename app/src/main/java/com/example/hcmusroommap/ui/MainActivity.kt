@@ -125,9 +125,10 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
             is Effect.SelectionPruned -> getString(R.string.selection_pruned, effect.codes.size, effect.codes.joinToString(", "))
             Effect.PastSlotRejected -> getString(R.string.booking_past)
             is Effect.BookingBlocked -> getString(R.string.booking_blocked, effect.codes.joinToString(", "))
-            is Effect.BookingCompleted -> getString(R.string.booking_completed, effect.codes.size,
-                effect.codes.joinToString(", "), effect.slot?.let { labels.periodLabel(it.startPeriod, it.endPeriod) }
-                    ?: getString(R.string.multiple_slots))
+            is Effect.BookingCompleted -> getString(R.string.booking_completed, effect.bookings.size,
+                effect.bookings.joinToString(", ") { (code, slot) ->
+                    "$code (${labels.slot(slot, LocalDate.now(clock))})"
+                })
             is Effect.ShowRoomInfo -> {
                 val status = getString(when (effect.status) {
                     RoomStatus.FREE -> R.string.status_free
@@ -147,6 +148,7 @@ class MainActivity : AppCompatActivity(), CampusMapView.Listener {
             }
         }
         Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).apply {
+            if (effect is Effect.BookingCompleted) setTextMaxLines(6)
             binding.bottomSheet?.let { setAnchorView(it) }
         }.show()
     }

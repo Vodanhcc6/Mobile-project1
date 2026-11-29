@@ -31,8 +31,8 @@ class PeriodLabelsTest {
     @Test fun slotBookingHistoryAndInfoTemplatesUseSharedLabelWithoutRepeatingPeriod() {
         assertEquals("Hôm nay 25/11 · Tiết 1 (07:00–07:50)",
             text("slot_label", "Hôm nay 25/11", labels.withTimes(1, 1)))
-        assertEquals("Đã đặt 2 phòng: E401, C35 · Tiết 12",
-            text("booking_completed", 2, "E401, C35", labels.label(12, 12)))
+        assertEquals("Đã đặt 2 phòng: E401 (Ngày mai 26/11 · Tiết 2–4), C35 (Ngày mai 26/11 · Tiết 12)",
+            text("booking_completed", 2, "E401 (Ngày mai 26/11 · ${labels.label(2, 4)}), C35 (Ngày mai 26/11 · ${labels.label(12, 12)})"))
         assertEquals("25/11 · Tiết 1 · Đặt phòng mẫu · Bạn",
             text("history_row", "25/11", labels.label(1, 1), "Đặt phòng mẫu", "Bạn"))
         assertEquals("E401 · Đã đặt (Tiết 1–3)",

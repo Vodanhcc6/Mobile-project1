@@ -22,6 +22,7 @@ data class MapState(
     val roomSlots: Map<String, TimeSlot> = emptyMap(),
     val detailStatus: RoomStatus? = null,
     val selectedStatuses: Map<String, RoomStatus> = emptyMap(),
+    val myBookings: List<Booking> = emptyList(),
 ) {
     fun slotOf(id: String) = roomSlots[id] ?: slot
 }
@@ -31,7 +32,7 @@ sealed interface Effect {
     data class SelectionPruned(val codes: List<String>) : Effect
     data object PastSlotRejected : Effect
     data class BookingBlocked(val codes: List<String>) : Effect
-    data class BookingCompleted(val codes: List<String>, val slot: TimeSlot?) : Effect
+    data class BookingCompleted(val bookings: List<Pair<String, TimeSlot>>) : Effect
 }
 
 data class Reduction(val state: MapState, val effects: List<Effect> = emptyList())

@@ -62,6 +62,12 @@ class MapViewModel(
         if (slot.date < today || slot.date > today.plusDays(13) || repository.campus.roomById(id) == null) return
         accept(Reduction(reducer.setRoomSlot(state.value, id, slot)))
     }
+    fun openBooking(roomId: String, slot: TimeSlot) {
+        val today = LocalDate.now(clock)
+        if (slot.date < today || slot.date > today.plusDays(13) || repository.campus.roomById(roomId) == null) return
+        val detailed = reducer.setDetailRoom(state.value, roomId)
+        accept(Reduction(reducer.setRoomSlot(detailed, roomId, slot).copy(sheetExpanded = true)))
+    }
     fun removeSelected(id: String) = accept(Reduction(reducer.removeSelected(state.value, id)))
     fun setFilter(criteria: FilterCriteria) = accept(Reduction(reducer.setFilter(state.value, criteria)))
     fun setDetailRoom(id: String) = accept(Reduction(reducer.setDetailRoom(state.value, id)))
@@ -93,8 +99,8 @@ class MapViewModel(
         }.distinct())
         val next = reducer.withSlot(current.copy(selectedIds = emptyList()), current.slot, repository.bookings).state
         accept(Reduction(next, listOf(Effect.BookingCompleted(current.selectedIds.map {
-            repository.campus.roomById(it)!!.code
-        }, current.selectedIds.map(current::slotOf).distinct().singleOrNull()))))
+            repository.campus.roomById(it)!!.code to current.slotOf(it)
+        }))))
     }
     fun saveCamera(snapshot: CameraSnapshot) {
         savedState[CAMERA] = floatArrayOf(snapshot.centerWorldX, snapshot.centerWorldY, snapshot.relScale)
@@ -114,14 +120,18 @@ class MapViewModel(
     }
 
     private fun withDetail(state: MapState): MapState {
+        val today = LocalDate.now(clock)
         val retained = state.copy(roomSlots = state.roomSlots.filterKeys { it in state.selectedIds || it == state.detailRoomId },
+            myBookings = repository.myBookings().filter { it.date >= today }
+                .distinctBy { listOf(it.roomId, it.date, it.startPeriod, it.endPeriod) }
+                .sortedWith(compareBy<com.example.hcmusroommap.domain.model.Booking> { it.date }
+                    .thenBy { it.startPeriod }.thenBy { it.roomId }),
             selectedStatuses = state.selectedIds.associateWith {
                 StatusResolver.status(repository.campus.roomById(it)!!, state.slotOf(it), repository.bookingsFor(it))
             })
         val room = retained.detailRoomId?.let { repository.campus.roomById(it) }
             ?: return retained.copy(detailStatus = null, detailPeriods = emptyList(), detailHistory = emptyList())
         val bookings = repository.bookingsFor(room.id)
-        val today = LocalDate.now(clock)
         val slot = retained.slotOf(room.id)
         return retained.copy(detailStatus = StatusResolver.status(room, slot, bookings), detailPeriods = (1..12).map {
             StatusResolver.status(room, TimeSlot(slot.date, it, it), bookings)

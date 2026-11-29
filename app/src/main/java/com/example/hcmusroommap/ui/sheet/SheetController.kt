@@ -13,6 +13,7 @@ import com.example.hcmusroommap.R
 import com.example.hcmusroommap.databinding.ActivityMainBinding
 import com.example.hcmusroommap.domain.model.BookingOwner
 import com.example.hcmusroommap.domain.model.RoomStatus
+import com.example.hcmusroommap.domain.model.TimeSlot
 import com.example.hcmusroommap.state.MapState
 import com.example.hcmusroommap.state.MapViewModel
 import com.example.hcmusroommap.state.SheetSummary
@@ -21,6 +22,7 @@ import com.example.hcmusroommap.ui.PeriodPickerDialog
 import com.example.hcmusroommap.ui.controls.FabBounds
 import com.example.hcmusroommap.ui.controls.ResetButtonController
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -44,6 +46,7 @@ class SheetController(
     private var mapInsetBottom = -1
     private var navigationInset = 0
     private var chipToday: LocalDate? = null
+    private var bookingsToday: LocalDate? = null
     private val dayChipViews = mutableListOf<Chip>()
     private var checkingDay = false
 
@@ -171,6 +174,23 @@ class SheetController(
         })
         binding.detailSection.isVisible = state.detailRoomId != null
         val day = today()
+        if (previousState?.myBookings != state.myBookings || bookingsToday != day) {
+            binding.myBookingsHeading.isVisible = state.myBookings.isNotEmpty()
+            binding.myBookingsHeading.text = activity.getString(R.string.my_bookings_heading, state.myBookings.size)
+            binding.myBookingRows.isVisible = state.myBookings.isNotEmpty()
+            binding.myBookingRows.removeAllViews()
+            state.myBookings.forEach { booking ->
+                val room = campus.roomById(booking.roomId)!!
+                val slot = TimeSlot(booking.date, booking.startPeriod, booking.endPeriod)
+                binding.myBookingRows.addView(createRowButton(activity.getString(R.string.my_booking_row,
+                    labels.roomTitle(room), labels.slot(slot, day))) {
+                    viewModel.openBooking(room.id, slot)
+                    binding.campusMap.animateToRoom(room.id)
+                    binding.campusMap.flashRoom(room.id)
+                })
+            }
+            bookingsToday = day
+        }
         val rebuiltDays = buildDayChips(day)
         state.detailRoomId?.let { id ->
             val slot = state.slotOf(id)
@@ -207,17 +227,13 @@ class SheetController(
                 val building = campus.building(id)!!
                 for (floor in building.floors downTo 1) {
                     val rooms = building.rooms.filter { it.floor == floor }
-                    val row = com.google.android.material.button.MaterialButton(activity).apply {
-                        val density = activity.resources.displayMetrics.density
-                        strokeWidth = (1f * density).toInt()
-                        strokeColor = ColorStateList.valueOf(activity.getColor(R.color.brand_outline))
-                        backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-                        setTextColor(activity.getColor(R.color.map_text))
-                        cornerRadius = (14f * density).toInt()
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        text = activity.getString(R.string.floor_summary, floor, rooms.count { state.statusMap[it.id] == RoomStatus.FREE }, rooms.size)
-                        building.floorNames[floor]?.let { text = activity.getString(R.string.named_floor_summary, text, it) }
-                        setOnClickListener { binding.campusMap.animateToFloor(id, floor) }
+                    val summary = activity.getString(R.string.floor_summary, floor,
+                        rooms.count { state.statusMap[it.id] == RoomStatus.FREE }, rooms.size)
+                    val text = building.floorNames[floor]?.let {
+                        activity.getString(R.string.named_floor_summary, summary, it)
+                    } ?: summary
+                    val row = createRowButton(text) {
+                        binding.campusMap.animateToFloor(id, floor)
                     }
                     binding.floorRows.addView(row)
                 }
@@ -226,6 +242,22 @@ class SheetController(
         sheetHeaderBound = true
         if (headerChanged || previousState?.sheetExpanded != state.sheetExpanded) sizeOverlays()
         previousState = state
+    }
+
+    private fun createRowButton(label: String, onClick: () -> Unit): MaterialButton = MaterialButton(activity).apply {
+        val density = activity.resources.displayMetrics.density
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        strokeWidth = (1f * density).toInt()
+        strokeColor = ColorStateList.valueOf(activity.getColor(R.color.brand_outline))
+        backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+        setTextColor(activity.getColor(R.color.map_text))
+        cornerRadius = (14f * density).toInt()
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        minHeight = (48f * density).toInt()
+        isSingleLine = false
+        maxLines = 2
+        text = label
+        setOnClickListener { onClick() }
     }
 
     fun sizeOverlays() {
